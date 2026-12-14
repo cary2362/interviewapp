@@ -2,7 +2,7 @@
 // - 自己網站的檔案：網路優先（有網路就拿最新版），離線時用快取
 // - Firebase SDK（網址含版本號，不會變）：快取優先
 // - 官網消息（r.jina.ai）不經過這裡，由 App 自己存上次的清單
-const CACHE = 'interviewapp-v1.0.0';
+const CACHE = 'interviewapp-v1.1.0';
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest',
   './js/app.js', './js/store.js', './js/config.js', './js/data.js',
