@@ -1,8 +1,8 @@
 // Service Worker：讓 App 離線也能開啟
-// - 自己網站的檔案：網路優先（有網路就拿最新版），離線時用快取
+// - 自己網站的檔案：網路優先（每次向伺服器確認最新版，不吃瀏覽器 10 分鐘快取），離線時用快取
 // - Firebase SDK（網址含版本號，不會變）：快取優先
 // - 官網消息（r.jina.ai）不經過這裡，由 App 自己存上次的清單
-const CACHE = 'interviewapp-v1.1.1';
+const CACHE = 'interviewapp-v1.1.2';
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest',
   './js/app.js', './js/store.js', './js/config.js', './js/data.js',
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (e) => {
 
   if (url.origin === self.location.origin) {
     e.respondWith(
-      fetch(req).then(res => {
+      fetch(req, { cache: 'no-cache' }).then(res => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return res;
       }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('./index.html'))),
