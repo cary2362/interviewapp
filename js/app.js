@@ -130,15 +130,12 @@ $('#signinBtn').addEventListener('click', async () => { try { await St.signIn();
 $('#signoutBtn').addEventListener('click', async () => { await St.signOut(); toast('已登出，進度仍保留在這台裝置'); });
 
 /* ---------- 總覽 ---------- */
-const WK = '日一二三四五六';
 const ring = (v, max, col, label) => {
   const p = max ? Math.min(1, v / max) : 0, C = 194.8;
   return `<div><div class="ring"><svg viewBox="0 0 74 74" width="74" height="74"><circle cx="37" cy="37" r="31" fill="none" style="stroke:var(--fill)" stroke-width="7"/><circle cx="37" cy="37" r="31" fill="none" style="stroke:${col}" stroke-width="7" stroke-linecap="${p ? 'round' : 'butt'}" stroke-dasharray="${(p * C).toFixed(1)} ${C}"/></svg><b>${Math.round(p * 100)}%</b></div>${label}</div>`;
 };
 let hqi = dayNo() % QS.length;
 function renderHome() {
-  const d = new Date();
-  $('#today').textContent = `${d.getMonth() + 1} 月 ${d.getDate()} 日 星期${WK[d.getDay()]}`;
   const done = QS.filter(q => (ans[q.id] || '').trim()).length;
   $('#rings').innerHTML = ring(known.size, VOC.length, 'var(--blue)', `單字記住 ${known.size}/${VOC.length}`)
     + ring(done, QS.length, 'var(--orange)', `題庫寫好 ${done}/${QS.length}`)
