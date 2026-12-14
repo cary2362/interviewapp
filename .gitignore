@@ -1,0 +1,6 @@
+# 面試趣截圖等個人資料，不要上傳到公開的 GitHub
+Screenshot_*.jpg
+*.jpg
+private/
+
+.claude/
