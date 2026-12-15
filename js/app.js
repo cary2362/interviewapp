@@ -81,10 +81,21 @@ const setSeg = (v, s) => {
   $$('[data-pane]', w).forEach(p => { p.hidden = p.dataset.pane !== s; });
   St.set('seg-' + v, s);
 };
+// 底部分頁的膠囊：滑到目前分頁（第一次直接定位，之後才有動畫）
+const moveInk = () => {
+  const ink = $('#tabInk'), b = $('.tabbar button.on');
+  if (!ink || !b) return;
+  ink.style.width = b.offsetWidth + 'px';
+  ink.style.transform = `translateX(${b.offsetLeft}px)`;
+  if (!ink.classList.contains('go')) requestAnimationFrame(() => requestAnimationFrame(() => ink.classList.add('go')));
+};
+window.addEventListener('resize', moveInk);
+document.fonts?.ready.then(moveInk);
 const go = (v, seg, keep) => {
   if (!VIEWS.includes(v)) v = 'home';
   $$('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
   $$('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  moveInk();
   if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
   if (seg) setSeg(v, seg);
   if (!keep) window.scrollTo(0, 0);
