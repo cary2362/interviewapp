@@ -21,8 +21,10 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 button,a,summary,label{touch-action:manipulation}
+/* 滑入中的內容會超出畫面右側；這裡一定要裁掉，不然手機會把整個版面撐寬，底部功能欄就會往下跳一下 */
+html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:70px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
 /* 靜態彩色光暈：獨立圖層，捲動時不重繪 */
 .bg{position:fixed;inset:-10vh -10vw;z-index:-1;pointer-events:none;transform:translateZ(0);background:radial-gradient(42vmax 42vmax at 6% 4%,var(--b1),transparent 60%),radial-gradient(40vmax 40vmax at 98% 14%,var(--b2),transparent 62%),radial-gradient(50vmax 50vmax at 26% 98%,var(--b3),transparent 62%),radial-gradient(38vmax 38vmax at 94% 88%,var(--b4),transparent 60%),var(--bg)}
 button,input,textarea{font:inherit;color:inherit}
@@ -92,7 +94,7 @@ input.good{border-color:var(--green);background:var(--gtint)}input.bad{border-co
 /* 底部面板：背景不透明、遮罩獨立一層，只動位移和透明度，手機滑起來才不會頓 */
 .sheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .scrim{position:absolute;inset:0;background:var(--scrim);pointer-events:none;animation:in .26s ease-out}
-.panel{position:relative;width:min(720px,100%);max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;background:radial-gradient(130% 420px at 100% 0,var(--glow),transparent 60%),var(--sheet);border-radius:26px 26px 0 0;border-top:1px solid var(--edge);box-shadow:0 -12px 40px light-dark(rgba(40,60,130,.16),rgba(0,0,0,.45));padding:0 20px calc(26px + env(safe-area-inset-bottom));will-change:transform;animation:up .42s var(--ease-ios);transition:transform .36s var(--ease-ios)}
+.panel{position:relative;width:min(720px,100%);max-height:92vh;max-height:92dvh;overflow:hidden auto;overscroll-behavior:contain;background:radial-gradient(130% 420px at 100% 0,var(--glow),transparent 60%),var(--sheet);border-radius:26px 26px 0 0;border-top:1px solid var(--edge);box-shadow:0 -12px 40px light-dark(rgba(40,60,130,.16),rgba(0,0,0,.45));padding:0 20px calc(26px + env(safe-area-inset-bottom));will-change:transform;animation:up .42s var(--ease-ios);transition:transform .36s var(--ease-ios)}
 .panel:focus{outline:none}
 .sheet.dragging .panel{transition:none}
 .sheet.closing{pointer-events:none}          /* 關閉途中點得到後面的清單 */

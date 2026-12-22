@@ -23,7 +23,7 @@ export function leave(el, dir, hide) {
     const d = barTop - bar.getBoundingClientRect().top;
     if (Math.abs(d) > 1) bar.style.transform = `translateY(${d}px)`;
   }
-  const a = el.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-16 * dir}px)`, opacity: 0 }], { duration: 140, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
+  const a = el.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-16 * dir}px)`, opacity: 0 }], { duration: 100, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
   const done = () => { el._leave = null; a.cancel(); el.style.cssText = ''; if (bar) bar.style.transform = ''; };
   el._leave = done;
   a.finished.then(() => { if (el._leave === done) { done(); hide(); } }, () => { /* 還沒播完又切回來 */ });
@@ -32,7 +32,7 @@ export function leave(el, dir, hide) {
 export function enter(els, dir) {
   if (reduced()) return;
   els.forEach((el, i) => {
-    if (dir) el.animate([{ transform: `translateX(${32 * dir}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: EASE_IOS, fill: 'backwards' });
+    if (dir) el.animate([{ transform: `translateX(${32 * dir}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 40, easing: EASE_IOS, fill: 'backwards' });
     else el.animate([{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, delay: Math.min(i, 5) * 50, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' });
   });
 }
