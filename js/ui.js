@@ -12,19 +12,27 @@ export function paint(el, html) {
   return true;
 }
 
+/** 分段按鈕：標示選到的那一格，膠囊會滑過去 */
+export function pick(bar, b) {
+  const bs = [...bar.querySelectorAll('button')], tabs = bar.matches('[role=tablist]');
+  if (!$('.seg-ink', bar)) bar.insertAdjacentHTML('afterbegin', '<span class="seg-ink" aria-hidden="true"></span>');
+  bar.style.setProperty('--n', bs.length); bar.style.setProperty('--i', bs.indexOf(b));
+  bs.forEach(x => { x.classList.toggle('on', x === b); x.setAttribute(tabs ? 'aria-selected' : 'aria-pressed', x === b); });
+}
+
 /* ---------- 換頁動畫：舊畫面快速退場，新畫面柔和進場 ---------- */
 /** el 留在原位淡出，播完才呼叫 hide() 真正隱藏 */
 export function leave(el, dir, hide) {
   if (reduced() || !dir) { hide(); return; }
   const r = el.getBoundingClientRect();
-  const bar = $('.seg[role=tablist]', el), barTop = bar ? bar.getBoundingClientRect().top : 0;
+  const bars = [...el.querySelectorAll('.seg[role=tablist], .xbar')].map(b => [b, b.getBoundingClientRect().top]);
   el.style.cssText = `position:fixed;top:${r.top}px;left:${r.left}px;width:${r.width}px;pointer-events:none`;
-  if (bar) {   // 黏在頂部的分段按鈕，離開時也留在原位
-    const d = barTop - bar.getBoundingClientRect().top;
-    if (Math.abs(d) > 1) bar.style.transform = `translateY(${d}px)`;
-  }
+  bars.forEach(([b, top]) => {   // 黏在頂部的分段按鈕、考試計時列，離開時也留在原位
+    const d = top - b.getBoundingClientRect().top;
+    if (Math.abs(d) > 1) b.style.transform = `translateY(${d}px)`;
+  });
   const a = el.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-16 * dir}px)`, opacity: 0 }], { duration: 100, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
-  const done = () => { el._leave = null; a.cancel(); el.style.cssText = ''; if (bar) bar.style.transform = ''; };
+  const done = () => { el._leave = null; a.cancel(); el.style.cssText = ''; bars.forEach(([b]) => { b.style.transform = ''; }); };
   el._leave = done;
   a.finished.then(() => { if (el._leave === done) { done(); hide(); } }, () => { /* 還沒播完又切回來 */ });
 }

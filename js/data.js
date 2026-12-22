@@ -292,11 +292,29 @@ export const MCQ=[
 {q:'We apologize ____ the inconvenience.',o:['to','for','at','with'],a:1,e:'apologize for + 事情。'},
 {q:'Power banks must be carried in your ____ baggage.',o:['checked','carry-on','excess','cargo'],a:1,e:'行動電源只能隨身攜帶，不可托運。'},
 {q:'The ____ is the area where aircraft are parked, loaded and refueled.',o:['runway','apron','taxiway','terminal'],a:1,e:'apron 停機坪。'},
-{q:'Your flight to Osaka is now ____ at Gate B5.',o:['board','boarded','boarding','boards'],a:2,e:'is now boarding 正在登機。'}
+{q:'Your flight to Osaka is now ____ at Gate B5.',o:['board','boarded','boarding','boards'],a:2,e:'is now boarding 正在登機。'},
+{q:'Passengers must check in at least two hours ____ departure.',o:['before','until','during','since'],a:0,e:'before departure 起飛前。'},
+{q:'All passengers are requested to ____ their seat belts.',o:['tie','lock','close','fasten'],a:3,e:'fasten your seat belt 繫好安全帶。'},
+{q:'Would you like a window seat or an ____ seat?',o:['edge','outside','aisle','corner'],a:2,e:'aisle seat 走道座位。'},
+{q:'Passengers with small children may board ____.',o:['at first','firstly','front','first'],a:3,e:'board first 優先登機；at first 是「起初」的意思。'},
+{q:'The flight has been ____ because of the typhoon, so we will rebook you for tomorrow.',o:['boarded','landed','canceled','arrived'],a:2,e:'be canceled 被取消。'},
+{q:'Please have your boarding pass ____ for inspection.',o:['readily','ready','reading','readiness'],a:1,e:'have + 物 + 形容詞：把登機證準備好。'},
+{q:'Passengers ____ connecting flights should go to the transfer counter.',o:['to','by','with','at'],a:2,e:'with connecting flights 有轉機航班的。'},
+{q:'Your baggage is five kilograms ____.',o:['overweight','excessive','heavily','weighted'],a:0,e:'overweight 超重（形容詞）。'},
+{q:'This is the final ____ for passengers on flight CI 156.',o:['shout','voice','message','call'],a:3,e:'final call 最後登機廣播。'},
+{q:'If you ____ your boarding pass, please contact our ground staff.',o:['will lose','lose','losing','to lose'],a:1,e:'if 條件句用現在式表示未來。'},
+{q:'Please ____ in this form with your name and address.',o:['write','sign','fill','put'],a:2,e:'fill in 填寫表格。'},
+{q:'Dangerous goods, such as fireworks, are strictly ____ on board.',o:['prohibited','permitted','provided','prepared'],a:0,e:'strictly prohibited 嚴格禁止。'},
+{q:'The flight from Tokyo is expected to ____ at 3:45 p.m.',o:['arrival','arriving','arrived','arrive'],a:3,e:'be expected to + 原形動詞。'},
+{q:'Please keep your passport ____ you at all times.',o:['for','to','of','with'],a:3,e:'keep ... with you 隨身攜帶。'}
 ];
 export const PARA=[
 {en:'Ground handling covers all the services an aircraft needs between landing and take-off, such as passenger check-in, baggage loading, cabin cleaning and refueling. Every task must be completed safely and on time, because a single delay can affect the following flights.',zh:'地勤服務涵蓋航機從降落到起飛之間所需的各項服務，例如旅客報到、行李裝載、客艙清潔與加油。每一項作業都必須安全且準時完成，因為一次延誤就可能影響後續的航班。'},
-{en:'If your flight is delayed, please stay near the boarding gate and listen carefully to the announcements. Our ground staff will keep you updated with the latest information and help you rebook your flight if necessary.',zh:'若您的班機延誤，請在登機門附近等候並仔細聆聽廣播。我們的地勤人員會隨時提供最新資訊，必要時協助您改訂班機。'}
+{en:'If your flight is delayed, please stay near the boarding gate and listen carefully to the announcements. Our ground staff will keep you updated with the latest information and help you rebook your flight if necessary.',zh:'若您的班機延誤，請在登機門附近等候並仔細聆聽廣播。我們的地勤人員會隨時提供最新資訊，必要時協助您改訂班機。'},
+{en:'Please do not leave your baggage unattended at any time. Unattended items may be removed by airport security. If you see a suspicious bag, please report it to our staff or the airport police immediately.',zh:'請隨時看管好您的行李。無人看管的物品可能會被機場保全人員移走。若您看到可疑的行李，請立即通報我們的工作人員或機場警察。'},
+{en:'Check-in counters open three hours before departure and close one hour before departure. Passengers who arrive late may not be accepted on the flight. We recommend that you check in online to save time at the airport.',zh:'報到櫃台於起飛前三小時開放，並於起飛前一小時關閉。遲到的旅客可能無法搭乘該班機。建議您先辦理網路報到，以節省在機場的時間。'},
+{en:'Safety is the first priority on the apron. All staff must wear high-visibility vests and hearing protection, and vehicles must follow the speed limit. Loose objects on the ground should be picked up at once because they can damage aircraft engines.',zh:'安全是停機坪的首要原則。所有人員都必須穿著反光背心並配戴聽力防護具，車輛也必須遵守速限。地面上的散落物應立即撿起，因為它們可能會損壞航機引擎。'},
+{en:'Passengers who need a wheelchair or other special assistance should inform the airline at least 48 hours before departure. On the day of travel, our staff will meet you at the check-in counter and escort you to the boarding gate.',zh:'需要輪椅或其他特別協助的旅客，應於起飛前至少 48 小時通知航空公司。出發當天，我們的人員會在報到櫃台與您會合，並陪同您前往登機門。'}
 ];
 
 /* 官網最新消息快照（2026/12/15 擷取），連不上時使用 */

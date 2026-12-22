@@ -1,6 +1,8 @@
 // 桃勤面試複習：畫面與互動
 import * as St from './store.js';
-import { paint, leave, enter, fresh, pop, shake, flip, fold, collapse, countUp, reduced, smooth, hist, openSheet, closeSheet, ask, toast } from './ui.js';
+import { today as dayNo, next, plan, right, NEW_A_DAY, STEP } from './srs.js';
+import { initMock, redrawMock, matchSvc } from './mock.js';
+import { pick, paint, leave, enter, fresh, pop, shake, flip, fold, collapse, countUp, reduced, smooth, hist, openSheet, closeSheet, ask, toast } from './ui.js';
 import { SERVICES, AIR, AIR_NOTE, REG, VOC, CATS, SENT, PA, NATO, NUMS, QS, ASKS, CHECK, MCQ, PARA, SNAP } from './data.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -30,7 +32,6 @@ const P = {
 };
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const dayNo = () => { const d = new Date(); return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5); };
 
 /* ---------- 語音 ---------- */
 let voices = [], rate = St.get('rate', 1);
@@ -54,13 +55,33 @@ const say = (t, r = rate, btn = null) => {
 };
 
 /* ---------- 複習進度（會同步） ---------- */
-let known, weak, chk, ans, mcAns;
+let known, weak, srs, chk, ans, mcAns;
+// 以前就標記過的單字也排進複習：不熟的今天就考，記住的分散在接下來五天
+const fillSrs = () => {
+  const d = dayNo(); let i = 0, add = false;
+  weak.forEach(e => { if (!srs[e]) { srs[e] = [0, d, 0]; add = true; } });
+  known.forEach(e => { if (!srs[e]) { srs[e] = [1, d + 1 + i++ % 5, 0]; add = true; } });
+  if (add) St.set('srs', srs);
+};
 const loadState = () => {
-  known = new Set(St.get('known', [])); weak = new Set(St.get('weak', []));
+  known = new Set(St.get('known', [])); weak = new Set(St.get('weak', [])); srs = St.get('srs', {});
+  fillSrs();
   chk = new Set(St.get('chk', [])); ans = St.get('ans', {}); mcAns = St.get('mc', {});
 };
 loadState();
-const saveV = () => { St.set('known', [...known]); St.set('weak', [...weak]); };
+const saveV = () => { St.set('known', [...known]); St.set('weak', [...weak]); St.set('srs', srs); };
+// 記錄一個單字答對或答錯，並排好下次複習的日子；回傳的函式可以取消這次記錄
+const grade = (e, ok) => {
+  const was = [srs[e], known.has(e), weak.has(e)];
+  srs[e] = next(srs[e], ok);
+  known[ok ? 'add' : 'delete'](e); weak[ok ? 'delete' : 'add'](e);
+  saveV();
+  return () => {
+    if (was[0]) srs[e] = was[0]; else delete srs[e];
+    known[was[1] ? 'add' : 'delete'](e); weak[was[2] ? 'add' : 'delete'](e);
+    saveV();
+  };
+};
 if (!St.get('seen', null)) St.set('seen', SNAP.map(n => n.id));
 
 /* ---------- 主題 ---------- */
@@ -85,13 +106,6 @@ mq.addEventListener?.('change', () => { if (!St.get('theme', null)) applyTheme()
 const VIEWS = ['home', 'company', 'news', 'interview', 'vocab'];
 let cur = '';            // 目前分頁
 const pos = {};          // 每個分頁捲到哪裡，切回來時接著看
-// 分段按鈕：標示選到的那一格，膠囊會滑過去
-const pick = (bar, b) => {
-  const bs = $$('button', bar), tabs = bar.matches('[role=tablist]');
-  if (!$('.seg-ink', bar)) bar.insertAdjacentHTML('afterbegin', '<span class="seg-ink" aria-hidden="true"></span>');
-  bar.style.setProperty('--n', bs.length); bar.style.setProperty('--i', bs.indexOf(b));
-  bs.forEach(x => { x.classList.toggle('on', x === b); x.setAttribute(tabs ? 'aria-selected' : 'aria-pressed', x === b); });
-};
 // 點到的篩選標籤捲到中間，旁邊還有什麼選項才看得到
 const center = b => { const w = b.parentElement; w.scrollTo({ left: b.offsetLeft - (w.clientWidth - b.offsetWidth) / 2, behavior: smooth() }); };
 // 畫面上看得到的區塊（只替這些播動畫，長清單才不會卡）
@@ -197,6 +211,9 @@ function renderHome(play) {
     $('circle:last-child', r).animate([{ strokeDasharray: '0 194.8' }, { strokeDasharray: r.dataset.l }], { duration: 800, easing: 'cubic-bezier(.32, .72, 0, 1)' });
     countUp($('b', r), +r.dataset.p, '%');
   });
+  const rv = todo();
+  paint($('#rvHome'), rv.all.length ? `<div><b>今天要複習 ${rv.all.length} 個單字</b><div class="sub small">到期 ${rv.due.length} 個，新單字 ${rv.fresh.length} 個</div></div><button class="btn" data-rv>開始</button>`
+    : `<div><b class="ok">✓ 今天的單字複習完了</b><div class="sub small">明天有 ${rv.tomorrow} 個要複習</div></div>`);
   const q = QS[hqi]; $('#hq').textContent = q.q; $('#hqw').textContent = '考官想知道：' + q.w;
   const n = dayNo(), ws = []; for (let i = 0; i < 6; i++) ws.push(VOC[(n * 6 + i * 29) % VOC.length]);
   paint($('#hw'), ws.map(w => `<button data-say="${esc(w.e.split(' / ')[0])}"><b>${esc(w.z)}</b><small>${esc(w.e)}</small></button>`).join(''));
@@ -233,11 +250,10 @@ $('#drillBtn').addEventListener('click', () => {
   openSheet(`<h2>默寫九大服務</h2><p class="sub">不用照順序，寫出越多越好（筆試至少要能寫 5 項）。</p><div id="drill">${SERVICES.map((_, i) => `<input type="text" aria-label="第 ${i + 1} 項" placeholder="第 ${i + 1} 項" style="margin-bottom:8px">`).join('')}</div><button class="btn" id="drillChk">對答案</button><div id="drillRes" style="margin-top:14px"></div>`);
   $('#drill').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) (e.target.nextElementSibling || $('#drillChk')).focus(); });      // 按 Enter 跳下一格
   $('#drillChk').addEventListener('click', () => {
-    const hit = new Set();
-    $$('#drill input').forEach(inp => {
-      const v = inp.value.trim(); inp.className = ''; if (!v) return;
-      const i = SERVICES.findIndex((s, j) => !hit.has(j) && s.k.some(k => v.includes(k)));
-      if (i > -1) { hit.add(i); inp.className = 'good'; } else { inp.className = 'bad'; shake(inp); }
+    const ins = $$('#drill input'), got = matchSvc(ins.map(x => x.value)), hit = new Set(got.filter(i => i > -1));
+    ins.forEach((inp, j) => {
+      inp.className = !inp.value.trim() ? '' : got[j] > -1 ? 'good' : 'bad';
+      if (inp.className === 'bad') shake(inp);
     });
     $('#drillRes').innerHTML = `<p class="quote">${hit.size} / 9</p><ul class="list">${SERVICES.map((s, i) => `<li class="${hit.has(i) ? 'ok' : 'no'}">${hit.has(i) ? '✓' : '✗'} ${s.n}</li>`).join('')}</ul>`;
     fresh($('#drillRes')); $('#drillRes').scrollIntoView({ block: 'nearest', behavior: smooth() });
@@ -428,30 +444,53 @@ $('#para').innerHTML = PARA.map(p => `<div style="margin-bottom:14px"><p class="
 
 /* ---------- 單字 ---------- */
 let vF = St.get('vF', '全部'), vM = St.get('vM', 'list'), vi = 0, vShow = false, quiz = null;
-const VCH = ['全部', '筆試考過', '不熟', ...CATS];
-const vList = () => { const q = $('#vq').value.trim().toLowerCase(); return VOC.filter(v => (vF === '全部' || (vF === '筆試考過' ? v.h : vF === '不熟' ? weak.has(v.e) : v.c === vF)) && (!q || (v.z + v.e).toLowerCase().includes(q))); };
-const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\b(the|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim();
-const alts = e => e.split('/').flatMap(s => { const m = s.match(/\(([^)]+)\)/); const b = s.replace(/\([^)]*\)/g, ''); return m ? [b, m[1]] : [b]; }).map(norm).filter(Boolean);
+const TODAY = '今日複習', VCH = [TODAY, '全部', '筆試考過', '不熟', ...CATS];
+// 今天要複習的單字；按過「多學 10 個」的話，當天的新單字上限會提高
+const todo = () => { const m = St.get('more', null); return plan(VOC, srs, m && m.d === dayNo() ? m.n : NEW_A_DAY); };
+const vList = () => {
+  const q = $('#vq').value.trim().toLowerCase();
+  const L = vF === TODAY ? todo().all : VOC.filter(v => vF === '全部' || (vF === '筆試考過' ? v.h : vF === '不熟' ? weak.has(v.e) : v.c === vF));
+  return q ? L.filter(v => (v.z + v.e).toLowerCase().includes(q)) : L;
+};
 const first = e => e.split(' / ')[0];
 $('#vChips').innerHTML = VCH.map(c => `<button class="chip" data-vf="${c}">${c}</button>`).join('');
 const say1 = (v, id = '') => `<button class="ib" ${id} data-say="${esc(first(v.e))}" aria-label="發音">${ic('speak')}</button>`;
 const vRow = v => `<div class="vw"><div><b>${esc(v.z)}${v.h ? ' <span class="tag o">考過</span>' : ''}${known.has(v.e) ? ' <span class="tag gr">記住</span>' : ''}</b><span>${esc(v.e)}</span></div>${say1(v)}<button class="ib ${weak.has(v.e) ? 'on' : ''}" data-weak="${esc(v.e)}" aria-label="標記不熟" aria-pressed="${weak.has(v.e)}">${ic('star')}</button></div>`;
 const vTop = () => {
-  $$('#vChips .chip').forEach(b => { const c = b.dataset.vf; b.classList.toggle('on', c === vF); b.textContent = c === '不熟' ? `不熟 ${weak.size}` : c; });
+  const rv = todo();
+  $$('#vChips .chip').forEach(b => { const c = b.dataset.vf; b.classList.toggle('on', c === vF); b.textContent = c === '不熟' ? `不熟 ${weak.size}` : c === TODAY ? `${TODAY} ${rv.all.length}` : c; });
   pick($('#vMode'), $(`#vMode [data-m="${vM}"]`));
+  // 上方的「今日複習」卡片；複習進行中先收起來
+  const card = $('#rvCard'); card.hidden = !!(quiz && quiz.rv && quiz.i < quiz.L.length);
+  paint(card, rv.all.length ? `<div><b>今日複習 ${rv.all.length} 個</b><div class="sub small">到期 ${rv.due.length} 個，新單字 ${rv.fresh.length} 個</div></div><button class="btn o" data-rv>開始</button>`
+    : `<div><b class="ok">✓ 今天的複習完成了</b><div class="sub small">明天有 ${rv.tomorrow} 個要複習</div></div>${rv.left ? '<button class="btn s" data-rv="more">多學 10 個</button>' : ''}`);
 };
+const noWord = () => `<p class="sub">${vF === TODAY && !$('#vq').value.trim() ? '今天要複習的單字都完成了。' : '沒有符合的單字'}</p>`;
+// 開始今日複習：看中文寫英文，一次最多 20 個；答錯的最後會再考一次
+const startReview = more => {
+  if (more) St.set('more', { d: dayNo(), n: todo().learned + 10 });
+  vF = TODAY; vM = 'quiz'; St.set('vF', vF); St.set('vM', vM); $('#vq').value = ''; vi = 0; vShow = false;
+  const L = todo().all.slice(0, 20);
+  quiz = L.length ? { L, n: L.length, i: 0, sc: 0, ok: null, rv: true } : null;
+  $('#vBody').innerHTML = ''; renderV(1);
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rv]'); if (!b) return;
+  if (cur !== 'vocab') go('vocab', { seg: 'words', top: true });
+  startReview(b.dataset.rv === 'more');
+});
 // dir：翻卡時新卡片從哪一邊進來
 function renderV(dir = 0) {
   vTop();
   const L = vList(), box = $('#vBody');
-  if (vM === 'list') box.innerHTML = `<div class="g"><div class="row" style="margin-bottom:4px"><b>${L.length} 個單字</b><span class="sp"></span><span class="sub small">☆ 標記不熟</span></div>${L.map(vRow).join('') || '<p class="sub">沒有符合的單字</p>'}</div>`;
+  if (vM === 'list') box.innerHTML = `<div class="g"><div class="row" style="margin-bottom:4px"><b>${L.length} 個單字</b><span class="sp"></span><span class="sub small">☆ 標記不熟</span></div>${L.map(vRow).join('') || noWord()}</div>`;
   else if (vM === 'card') renderCard(L, box, dir);
   else renderQuiz(L, box, dir);
 }
 /* 翻卡：外框只建一次，之後只換卡片內容，按鈕的回彈才不會被打斷 */
 const face = v => `<span class="zh">${esc(v.z)}</span>${vShow ? `<span class="ans">${esc(v.e)}</span>` : '<span class="sub small">點一下翻面</span>'}`;
 function renderCard(L, box, dir) {
-  if (!L.length) { box.innerHTML = '<div class="g"><p class="sub">這個分類沒有單字</p></div>'; return; }
+  if (!L.length) { box.innerHTML = `<div class="g">${noWord()}</div>`; return; }
   vi = Math.min(vi, L.length - 1);
   const v = L[vi];
   if (!$('#fc')) box.innerHTML = `<div class="g"><div class="row" id="fcTop" style="margin-bottom:10px;min-height:28px"></div><button class="card3" id="fc"></button><div class="row" style="margin-top:14px;justify-content:center"><button class="btn s" data-fc="prev">上一張</button><button class="btn o" data-fc="weak">還不熟</button><button class="btn gr" data-fc="know">記住了</button>${say1(v, 'id="fcSay"')}</div></div>`;
@@ -463,14 +502,25 @@ function renderCard(L, box, dir) {
 function cardAct(act) {
   const L = vList(), v = L[vi]; if (!v) return;
   if (act === 'prev') vi = (vi - 1 + L.length) % L.length;
-  if (act === 'weak') { weak.add(v.e); known.delete(v.e); saveV(); vi = (vi + 1) % L.length; }
-  if (act === 'know') { known.add(v.e); weak.delete(v.e); saveV(); if (vF !== '不熟') vi = (vi + 1) % L.length; }
+  // 今日複習、不熟：答完就會離開清單，下一張自然遞補到同一個位置
+  if (act === 'weak') { grade(v.e, false); if (vF !== TODAY) vi = (vi + 1) % L.length; }
+  if (act === 'know') { grade(v.e, true); if (vF !== '不熟' && vF !== TODAY) vi = (vi + 1) % L.length; }
   vShow = false; renderV(act === 'prev' ? -1 : 1);
 }
 /* 中翻英測驗：輸入框一直留著，手機鍵盤不會每題收起來又跳出來 */
 function renderQuiz(L, box, dir) {
+  if (!quiz && vF === TODAY) {
+    box.innerHTML = `<div class="g">${L.length ? `<h2>今日複習</h2><p class="sub">看中文寫英文，一次最多 20 個。答對的隔幾天再考，答錯的明天會再出現。</p><button class="btn" data-rv>開始複習</button>` : noWord()}</div>`;
+    return;
+  }
   if (!quiz) {
     box.innerHTML = `<div class="g"><h2>中翻英測驗</h2><p class="sub">從目前分類（${esc(vF)}）隨機抽 10 題，看中文輸入英文。答錯的會自動加入「不熟」。</p><button class="btn" data-qz="start" ${L.length ? '' : 'disabled'}>開始測驗</button></div>`;
+    return;
+  }
+  if (quiz.i >= quiz.L.length && quiz.rv) {
+    const p = todo(), miss = quiz.n - quiz.sc;
+    box.innerHTML = `<div class="g" style="text-align:center"><p class="sub">${p.all.length ? '這一輪完成' : '今天的複習完成了'}</p><p class="big"><span>${quiz.sc}</span> / ${quiz.n}</p><p class="sub">${miss ? `答錯的 ${miss} 個明天會再出現` : '全部一次答對！'}</p>${p.all.length ? `<button class="btn" data-rv>繼續，還有 ${p.all.length} 個</button>` : ''}</div>`;
+    fresh(box); countUp($('.big span'), quiz.sc);
     return;
   }
   if (quiz.i >= quiz.L.length) {
@@ -478,26 +528,35 @@ function renderQuiz(L, box, dir) {
     fresh(box); countUp($('.big span'), quiz.sc);
     return;
   }
-  const v = quiz.L[quiz.i], done = quiz.ok != null;
+  const v = quiz.L[quiz.i], done = quiz.ok != null, redo = quiz.i >= quiz.n;
   if (!$('#qzIn')) box.innerHTML = '<div class="g"><div class="row" id="qzTop"></div><div class="card3" id="qzCard" style="cursor:default;margin:12px 0"></div><input type="text" id="qzIn" placeholder="輸入英文" aria-label="輸入英文" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><p id="qzMsg" role="status" style="margin:10px 0;min-height:1.6em;font-weight:700"></p><div class="row" id="qzBtns"></div></div>';
-  $('#qzTop').innerHTML = `<span class="sub small">第 ${quiz.i + 1} / ${quiz.L.length} 題</span><span class="sp"></span><b class="sub">答對 ${quiz.sc}</b>`;
+  $('#qzTop').innerHTML = `${redo ? '<span class="tag o">剛才答錯，再考一次</span>' : `<span class="sub small">第 ${quiz.i + 1} / ${quiz.n} 題</span>`}<span class="sp"></span><b class="sub">答對 ${quiz.sc}</b>`;
   $('#qzCard').innerHTML = `<span class="zh">${esc(v.z)}</span>${done ? `<span class="ans">${esc(v.e)}</span>` : ''}`;
   $('#qzMsg').textContent = done ? (quiz.ok ? '答對！' : '再記一下') : '';
   $('#qzMsg').className = quiz.ok ? 'ok' : 'no';
-  $('#qzBtns').innerHTML = done ? '<button class="btn" data-qz="next">下一題</button>' : '<button class="btn" data-qz="check">檢查</button><button class="btn s" data-qz="skip">看答案</button>';
+  $('#qzBtns').innerHTML = done ? `<button class="btn" data-qz="next">下一題</button>${!quiz.ok && quiz.val.trim() ? '<button class="btn s" data-qz="mine">我寫的也對</button>' : ''}` : '<button class="btn" data-qz="check">檢查</button><button class="btn s" data-qz="skip">看答案</button>';
   const inp = $('#qzIn');
   inp.className = done ? (quiz.ok ? 'good' : 'bad') : '';
   if (done) fresh($('#qzCard .ans'));
   else { inp.value = ''; inp.focus({ preventScroll: true }); if (dir) enter([$('#qzCard')], dir); }
 }
 function quizAct(act) {
-  if (act === 'start') { quiz = { L: shuffle(vList()).slice(0, 10), i: 0, sc: 0, ok: null }; renderV(1); return; }
+  if (act === 'start') { const L = shuffle(vList()).slice(0, 10); quiz = { L, n: L.length, i: 0, sc: 0, ok: null }; renderV(1); return; }
   if (act === 'again') { quiz = null; renderV(); fresh($('#vBody')); return; }
   if (act === 'next') { quiz.i++; quiz.ok = null; quiz.val = ''; renderV(1); return; }
-  const v = quiz.L[quiz.i], inp = $('#qzIn'), ok = act === 'check' && alts(v.e).includes(norm(inp.value));
+  const v = quiz.L[quiz.i], inp = $('#qzIn'), isFirst = quiz.i < quiz.n;
+  if (act === 'mine') {                  // 同義的說法：改算答對
+    if (isFirst) { quiz.undo(); grade(v.e, true); quiz.sc++; }
+    if (quiz.redo) quiz.L.pop();
+    quiz.ok = true; renderV(); return;
+  }
+  const ok = act === 'check' && right(v.e, inp.value);
   quiz.ok = ok; quiz.val = inp.value;
-  if (ok) { quiz.sc++; known.add(v.e); weak.delete(v.e); } else { weak.add(v.e); known.delete(v.e); }
-  saveV(); renderV(); say(first(v.e));
+  if (isFirst) { quiz.undo = grade(v.e, ok); if (ok) quiz.sc++; }
+  // 今日複習答錯的，排到最後再考（同一個字最多再考兩次）
+  quiz.redo = !!quiz.rv && !ok && quiz.L.filter(x => x === v).length < 3;
+  if (quiz.redo) quiz.L.push(v);
+  renderV(); say(first(v.e));
   if (!ok) shake(inp);
 }
 $('#vBody').addEventListener('keydown', e => {
@@ -507,7 +566,14 @@ $('#vBody').addEventListener('keydown', e => {
 $('#vBody').addEventListener('input', e => { if (e.target.id === 'qzIn' && quiz.ok != null) e.target.value = quiz.val; });      // 對完答案就不能再改
 $('#vBody').addEventListener('mousedown', e => { if ($('#qzIn') && e.target.closest('[data-qz]')) e.preventDefault(); });      // 按按鈕時游標留在輸入框
 // 標記不熟：只更新那顆星星，不重畫整個清單
-const setWeak = (k, on) => { if (on) weak.add(k); else weak.delete(k); saveV(); };
+// 加星號＝今天就排進複習；取消星號就恢復原本的排程
+const before = {};
+const setWeak = (k, on) => {
+  const d = dayNo(), e = srs[k];
+  if (on) { before[k] = e; weak.add(k); srs[k] = [0, d, e ? e[2] : 0]; }
+  else { weak.delete(k); srs[k] = before[k] || [1, d + STEP[1], e ? e[2] : 0]; }
+  saveV();
+};
 async function toggleWeak(b) {
   const k = b.dataset.weak, on = !weak.has(k);
   setWeak(k, on); vTop();
@@ -532,6 +598,9 @@ $('#vChips').addEventListener('click', e => { const b = e.target.closest('[data-
 $('#vMode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b && b.dataset.m !== vM) { vM = b.dataset.m; St.set('vM', vM); quiz = null; vShow = false; $('#vBody').innerHTML = ''; renderV(); fresh($('#vBody')); } });
 $('#vq').addEventListener('input', () => { vi = 0; quiz = null; $('#vBody').innerHTML = ''; renderV(); });
 renderV();
+initMock({ grade, shuffle, isWeak: e => weak.has(e), refresh: () => { if (vM !== 'quiz') renderV(); else vTop(); } });
+// 隔天再打開時，更新今天要複習的數量
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { vTop(); if (cur === 'home') renderHome(); } });
 
 $('#sentList').innerHTML = SENT.map(([z, e, h], i) => `<details class="q"><summary><span class="qn">${i + 1}</span><span>${esc(z)}${h ? ' <span class="tag o">考過</span>' : ''}</span></summary><div class="qb"><p style="color:var(--blue);font-weight:600">${esc(e)}</p><button class="btn s" data-say="${esc(e)}">${ic('speak')}聽一次</button></div></details>`).join('');
 $('#sentAll').addEventListener('click', () => { const ds = $$('#sentList details'), open = !ds.every(d => d.open); ds.forEach(d => { if (d.open !== open) fold(d, open); }); $('#sentAll').textContent = open ? '全部收合' : '全部展開'; });
@@ -568,7 +637,8 @@ St.subscribe(keys => {
   const data = keys.filter(k => St.SYNC_KEYS.includes(k));
   if (!data.length) return;
   loadState();
-  if (data.includes('known') || data.includes('weak')) { if (vM !== 'quiz') renderV(); }
+  if (['known', 'weak', 'srs'].some(k => data.includes(k))) { if (vM !== 'quiz' || !quiz) renderV(); else vTop(); }
+  if (data.includes('exams')) redrawMock();
   if (data.includes('chk')) renderChecklist();
   if (data.includes('ans')) syncAnswers();
   if (data.includes('mc')) renderMC();

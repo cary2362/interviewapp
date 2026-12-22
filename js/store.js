@@ -10,7 +10,7 @@ const FB_VERSION = '10.14.1';
 const PREFIX = 'interviewapp:';
 
 // 會同步到雲端的資料；外觀、目前分頁等只存在這台裝置
-export const SYNC_KEYS = ['known', 'weak', 'ans', 'chk', 'mc', 'seen'];
+export const SYNC_KEYS = ['known', 'weak', 'srs', 'ans', 'chk', 'mc', 'exams', 'seen'];
 
 export const status = {
   mode: firebaseConfig ? 'cloud' : 'local',
@@ -64,7 +64,7 @@ addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
 // 第一次登入時，把這台裝置登入前的進度和雲端合併，兩邊都不會被蓋掉
-function mergeFirst(remote) {
+export function mergeFirst(remote) {
   const out = {};
   for (const k of SYNC_KEYS) {
     const l = get(k, undefined), r = remote[k];
@@ -75,9 +75,15 @@ function mergeFirst(remote) {
       out[k] = o;
     }
   }
-  out.weak = out.weak.filter(x => !out.known.includes(x));
+  // 兩台裝置對同一個單字記錄不同時，看複習排程：第 0 級代表最近答錯，算不熟；其他算記住
+  const k = new Set(out.known), w = new Set(out.weak), missed = e => out.srs[e]?.[0] === 0;
+  out.known = out.known.filter(e => !w.has(e) || !missed(e));
+  out.weak = out.weak.filter(e => !k.has(e) || missed(e));
   return out;
 }
+
+// 比對內容時不管欄位順序（雲端傳回來的順序會不同，不代表有變動）
+const flat = v => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
 
 function listen() {
   unsub = fb.fs.onSnapshot(ref(), { includeMetadataChanges: true }, (snap) => {
@@ -95,7 +101,7 @@ function listen() {
     const d = snap.data(), changed = [];
     for (const k of SYNC_KEYS) {
       if (!(k in d) || k in dirty) continue;
-      if (JSON.stringify(d[k]) !== JSON.stringify(get(k, null))) { setLocal(k, d[k]); changed.push(k); }
+      if (flat(d[k]) !== flat(get(k, null))) { setLocal(k, d[k]); changed.push(k); }
     }
     emit([...changed, 'status']);
   }, onErr);
