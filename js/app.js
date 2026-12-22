@@ -1,5 +1,6 @@
 // 桃勤面試複習：畫面與互動
 import * as St from './store.js';
+import { paint, leave, enter, fresh, pop, shake, flip, fold, collapse, countUp, reduced, smooth, hist, openSheet, closeSheet, ask, toast } from './ui.js';
 import { SERVICES, AIR, AIR_NOTE, REG, VOC, CATS, SENT, PA, NATO, NUMS, QS, ASKS, CHECK, MCQ, PARA, SNAP } from './data.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -30,19 +31,25 @@ const P = {
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const dayNo = () => { const d = new Date(); return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5); };
-let toastT;
-const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); };
 
 /* ---------- 語音 ---------- */
 let voices = [], rate = St.get('rate', 1);
 const loadV = () => { try { voices = speechSynthesis.getVoices(); } catch (e) { voices = []; } };
 if ('speechSynthesis' in window) { loadV(); speechSynthesis.onvoiceschanged = loadV; }
-const say = (t, r = rate) => {
+let talkT;
+// btn：正在念的按鈕會亮起來，念完熄掉
+const say = (t, r = rate, btn = null) => {
   if (!('speechSynthesis' in window)) { toast('此瀏覽器不支援語音朗讀'); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = r;
   const v = voices.find(v => /en[-_]US/i.test(v.lang) && /Google|Samantha|Jenny|Aria|Natural/i.test(v.name)) || voices.find(v => /en[-_]US/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
   if (v) u.voice = v;
+  $$('.talk').forEach(x => x.classList.remove('talk')); clearTimeout(talkT);
+  if (btn) {
+    const off = () => btn.classList.remove('talk');
+    btn.classList.add('talk'); u.onend = u.onerror = off;
+    talkT = setTimeout(off, 2000 + t.length * 110);      // 有些瀏覽器不會通知念完了
+  }
   speechSynthesis.speak(u);
 };
 
@@ -68,18 +75,46 @@ const applyTheme = () => {
 };
 $$('.themebtn').forEach(b => b.addEventListener('click', () => {
   const n = curTheme() === 'dark' ? 'light' : 'dark';
-  St.set('theme', n); applyTheme(); toast(n === 'dark' ? '深色模式' : '淺色模式');
+  St.set('theme', n);
+  if (document.startViewTransition && !reduced()) document.startViewTransition(applyTheme).ready.catch(() => {}); else applyTheme();      // 整頁淡淡地換色
+  toast(n === 'dark' ? '深色模式' : '淺色模式');
 }));
 mq.addEventListener?.('change', () => { if (!St.get('theme', null)) applyTheme(); });
 
 /* ---------- 導覽 ---------- */
 const VIEWS = ['home', 'company', 'news', 'interview', 'vocab'];
-const setSeg = (v, s) => {
-  const w = $('#v-' + v);
-  if (!$(`.seg[role=tablist] button[data-s="${s}"]`, w)) return;
-  $$('.seg[role=tablist] button', w).forEach(b => { b.classList.toggle('on', b.dataset.s === s); b.setAttribute('aria-selected', b.dataset.s === s); });
-  $$('[data-pane]', w).forEach(p => { p.hidden = p.dataset.pane !== s; });
-  St.set('seg-' + v, s);
+let cur = '';            // 目前分頁
+const pos = {};          // 每個分頁捲到哪裡，切回來時接著看
+// 分段按鈕：標示選到的那一格，膠囊會滑過去
+const pick = (bar, b) => {
+  const bs = $$('button', bar), tabs = bar.matches('[role=tablist]');
+  if (!$('.seg-ink', bar)) bar.insertAdjacentHTML('afterbegin', '<span class="seg-ink" aria-hidden="true"></span>');
+  bar.style.setProperty('--n', bs.length); bar.style.setProperty('--i', bs.indexOf(b));
+  bs.forEach(x => { x.classList.toggle('on', x === b); x.setAttribute(tabs ? 'aria-selected' : 'aria-pressed', x === b); });
+};
+// 點到的篩選標籤捲到中間，旁邊還有什麼選項才看得到
+const center = b => { const w = b.parentElement; w.scrollTo({ left: b.offsetLeft - (w.clientWidth - b.offsetWidth) / 2, behavior: smooth() }); };
+// 畫面上看得到的區塊（只替這些播動畫，長清單才不會卡）
+const parts = w => [...w.children].flatMap(e => e.matches('[data-pane]') ? (e.hidden ? [] : [...e.children]) : [e])
+  .filter(e => { const r = e.getBoundingClientRect(); return r.height && r.bottom > 0 && r.top < innerHeight; });
+// move：使用者自己點的，新內容從旁邊滑進來，並回到內容開頭
+const setSeg = (v, s, move) => {
+  const w = $('#v-' + v), bar = $('.seg[role=tablist]', w), b = bar && $(`button[data-s="${s}"]`, bar);
+  if (!b) return;
+  const old = $('button.on', bar), bs = $$('button', bar), to = $(`[data-pane="${s}"]`, w);
+  const dir = move && old ? Math.sign(bs.indexOf(b) - bs.indexOf(old)) : 0;
+  pick(bar, b); St.set('seg-' + v, s);
+  if (!dir) {
+    $$('[data-pane]', w).forEach(p => { p._leave?.(); p.hidden = p !== to; });
+    if (move) window.scrollTo({ top: 0, behavior: smooth() });
+    return;
+  }
+  const from = $(`[data-pane="${old.dataset.s}"]`, w);
+  leave(from, dir, () => { from.hidden = true; });
+  to._leave?.(); to.hidden = false;
+  const head = $('.top', w), y = head.offsetTop + head.offsetHeight - parseFloat(getComputedStyle(bar).top);
+  if (scrollY > y) window.scrollTo(0, y);
+  enter(parts(to), dir);
 };
 // 底部分頁的膠囊：滑到目前分頁（第一次直接定位，之後才有動畫）
 const moveInk = () => {
@@ -91,34 +126,36 @@ const moveInk = () => {
 };
 window.addEventListener('resize', moveInk);
 document.fonts?.ready.then(moveInk);
-const go = (v, seg, keep) => {
+// seg：同時切到哪一段；at：直接捲到哪個元素；top：從頭看（不接續上次的位置）
+const go = (v, { seg, at, top } = {}) => {
   if (!VIEWS.includes(v)) v = 'home';
-  $$('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
-  $$('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  const next = $('#v-' + v);
+  if (v === cur) {                       // 再點一次目前分頁＝回到頂端
+    if (seg) setSeg(v, seg, true); else window.scrollTo({ top: 0, behavior: smooth() });
+    return;
+  }
+  const prev = cur && $('#v-' + cur), dir = cur ? Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(cur)) : 0;
+  if (prev) { pos[cur] = scrollY; leave(prev, dir, () => prev.classList.remove('on')); }
+  next._leave?.(); next.classList.add('on'); cur = v;
+  $$('.tabbar button').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   moveInk();
-  if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+  hist(() => { if (location.hash !== '#' + cur) history.replaceState(null, '', '#' + cur); });
   if (seg) setSeg(v, seg);
-  if (!keep) window.scrollTo(0, 0);
-  if (v === 'home') renderHome();
+  if (v === 'home') renderHome(true);
   if (v === 'news') renderNews();
+  if (at) at.scrollIntoView({ block: 'start' }); else window.scrollTo(0, top || seg ? 0 : pos[v] || 0);
+  enter(parts(next), dir);
 };
 $$('.tabbar button').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
-document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go, g.dataset.seg); });
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go, { seg: g.dataset.seg, top: true }); });
 $$('.seg[role=tablist]').forEach(sg => {
-  const v = sg.closest('.view').id.slice(2);
-  sg.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSeg(v, b.dataset.s); });
-  setSeg(v, St.get('seg-' + v, $('button', sg).dataset.s));
+  const v = sg.closest('.view').id.slice(2), bs = $$('button', sg), last = St.get('seg-' + v, '');
+  bs.forEach(b => b.setAttribute('role', 'tab'));
+  sg.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSeg(v, b.dataset.s, true); });
+  setSeg(v, bs.some(b => b.dataset.s === last) ? last : bs[0].dataset.s);
 });
-window.addEventListener('hashchange', () => go(location.hash.slice(1), null, true));
-
-/* ---------- 底部面板 ---------- */
-let onClose = null;
-const openSheet = (html, cb) => { $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; document.body.style.overflow = 'hidden'; onClose = cb || null; $('.panel').scrollTop = 0; };
-const closeSheet = () => { $('#sheet').hidden = true; document.body.style.overflow = ''; if (onClose) onClose(); onClose = null; try { speechSynthesis.cancel(); } catch (e) { /* 沒有語音功能 */ } };
-$('#sheetX').addEventListener('click', closeSheet);
-$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say); });
+window.addEventListener('hashchange', () => { if (location.hash.slice(1) !== cur) go(location.hash.slice(1)); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say, rate, b); });
 
 /* ---------- 帳號同步 ---------- */
 function renderAcct() {
@@ -138,30 +175,41 @@ function renderAcct() {
   $('#acctIc').classList.toggle('on', !!s.user);
 }
 $('#signinBtn').addEventListener('click', async () => { try { await St.signIn(); } catch (e) { toast('登入失敗：' + (e.code || e.message)); } });
-$('#signoutBtn').addEventListener('click', async () => { await St.signOut(); toast('已登出，進度仍保留在這台裝置'); });
+$('#signoutBtn').addEventListener('click', async () => {
+  if (!await ask({ title: '要登出嗎？', message: '進度會留在這台裝置，下次登入時再和雲端合併。', ok: '登出', danger: true })) return;
+  await St.signOut(); toast('已登出，進度仍保留在這台裝置');
+});
 
 /* ---------- 總覽 ---------- */
 const ring = (v, max, col, label) => {
   const p = max ? Math.min(1, v / max) : 0, C = 194.8;
-  return `<div><div class="ring"><svg viewBox="0 0 74 74" width="74" height="74"><circle cx="37" cy="37" r="31" fill="none" style="stroke:var(--fill)" stroke-width="7"/><circle cx="37" cy="37" r="31" fill="none" style="stroke:${col}" stroke-width="7" stroke-linecap="${p ? 'round' : 'butt'}" stroke-dasharray="${(p * C).toFixed(1)} ${C}"/></svg><b>${Math.round(p * 100)}%</b></div>${label}</div>`;
+  return `<div><div class="ring" data-p="${Math.round(p * 100)}" data-l="${(p * C).toFixed(1)} ${C}"><svg viewBox="0 0 74 74" width="74" height="74"><circle cx="37" cy="37" r="31" fill="none" style="stroke:var(--fill)" stroke-width="7"/><circle cx="37" cy="37" r="31" fill="none" style="stroke:${col}" stroke-width="7" stroke-linecap="${p ? 'round' : 'butt'}" stroke-dasharray="${(p * C).toFixed(1)} ${C}"/></svg><b>${Math.round(p * 100)}%</b></div>${label}</div>`;
 };
 let hqi = dayNo() % QS.length;
-function renderHome() {
+// play：進入總覽時，圓環和數字才從 0 跑起來
+function renderHome(play) {
   const done = QS.filter(q => (ans[q.id] || '').trim()).length;
-  $('#rings').innerHTML = ring(known.size, VOC.length, 'var(--blue)', `單字記住 ${known.size}/${VOC.length}`)
+  paint($('#rings'), ring(known.size, VOC.length, 'var(--blue)', `單字記住 ${known.size}/${VOC.length}`)
     + ring(done, QS.length, 'var(--orange)', `題庫寫好 ${done}/${QS.length}`)
-    + ring(chk.size, CHECK.length, 'var(--green)', `準備清單 ${chk.size}/${CHECK.length}`);
+    + ring(chk.size, CHECK.length, 'var(--green)', `準備清單 ${chk.size}/${CHECK.length}`));
+  if (play && !reduced()) $$('#rings .ring').forEach(r => {
+    if (!+r.dataset.p) return;
+    $('circle:last-child', r).animate([{ strokeDasharray: '0 194.8' }, { strokeDasharray: r.dataset.l }], { duration: 800, easing: 'cubic-bezier(.32, .72, 0, 1)' });
+    countUp($('b', r), +r.dataset.p, '%');
+  });
   const q = QS[hqi]; $('#hq').textContent = q.q; $('#hqw').textContent = '考官想知道：' + q.w;
   const n = dayNo(), ws = []; for (let i = 0; i < 6; i++) ws.push(VOC[(n * 6 + i * 29) % VOC.length]);
-  $('#hw').innerHTML = ws.map(w => `<button data-say="${esc(w.e.split(' / ')[0])}"><b>${esc(w.z)}</b><small>${esc(w.e)}</small></button>`).join('');
-  $('#hn').innerHTML = newsItems().slice(0, 3).map(newsRow).join('');
+  paint($('#hw'), ws.map(w => `<button data-say="${esc(w.e.split(' / ')[0])}"><b>${esc(w.z)}</b><small>${esc(w.e)}</small></button>`).join(''));
+  paint($('#hn'), newsItems().slice(0, 3).map(newsRow).join(''));
 }
-$('#hqNext').addEventListener('click', () => { hqi = (hqi + 1 + Math.floor(Math.random() * (QS.length - 1))) % QS.length; renderHome(); });
+$('#hqNext').addEventListener('click', () => { hqi = (hqi + 1 + Math.floor(Math.random() * (QS.length - 1))) % QS.length; renderHome(); enter([$('#hq'), $('#hqw')], 1); });
 $('#hqGo').addEventListener('click', () => {
-  go('interview', 'bank');
   const el = $(`details[data-id="${QS[hqi].id}"]`);
-  if (el) { el.open = true; setTimeout(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }
+  el.open = true; el.classList.remove('hit');
+  go('interview', { seg: 'bank', at: el });
+  el.classList.add('hit');
 });
+$('#qList').addEventListener('animationend', e => { if (e.animationName === 'hit') e.target.classList.remove('hit'); });
 
 /* ---------- 公司：理念 ---------- */
 let recite = false;
@@ -183,14 +231,16 @@ $('#svcGrid').addEventListener('click', e => {
 });
 $('#drillBtn').addEventListener('click', () => {
   openSheet(`<h2>默寫九大服務</h2><p class="sub">不用照順序，寫出越多越好（筆試至少要能寫 5 項）。</p><div id="drill">${SERVICES.map((_, i) => `<input type="text" aria-label="第 ${i + 1} 項" placeholder="第 ${i + 1} 項" style="margin-bottom:8px">`).join('')}</div><button class="btn" id="drillChk">對答案</button><div id="drillRes" style="margin-top:14px"></div>`);
+  $('#drill').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) (e.target.nextElementSibling || $('#drillChk')).focus(); });      // 按 Enter 跳下一格
   $('#drillChk').addEventListener('click', () => {
     const hit = new Set();
     $$('#drill input').forEach(inp => {
-      const v = inp.value.trim(); if (!v) return;
+      const v = inp.value.trim(); inp.className = ''; if (!v) return;
       const i = SERVICES.findIndex((s, j) => !hit.has(j) && s.k.some(k => v.includes(k)));
-      if (i > -1) { hit.add(i); inp.style.borderColor = 'var(--green)'; } else inp.style.borderColor = 'var(--red)';
+      if (i > -1) { hit.add(i); inp.className = 'good'; } else { inp.className = 'bad'; shake(inp); }
     });
     $('#drillRes').innerHTML = `<p class="quote">${hit.size} / 9</p><ul class="list">${SERVICES.map((s, i) => `<li class="${hit.has(i) ? 'ok' : 'no'}">${hit.has(i) ? '✓' : '✗'} ${s.n}</li>`).join('')}</ul>`;
+    fresh($('#drillRes')); $('#drillRes').scrollIntoView({ block: 'nearest', behavior: smooth() });
   });
 });
 
@@ -203,9 +253,9 @@ const renderAir = () => {
   const L = AIR.filter(a => (aF === '全部' || (aF === '貨運' ? a.t === 'c' : aF === '重點' ? AIR_NOTE[a.z] : REG(a.c) === aF)) && (!q || (a.z + a.e + a.code).toLowerCase().includes(q)));
   $$('#aChips .chip').forEach(c => c.classList.toggle('on', c.dataset.a === aF));
   $('#aCount').textContent = `${L.length} 家${aF === '全部' && !q ? '合作航空' : ''}`;
-  $('#aList').innerHTML = L.map(a => `<div class="al"><div class="code ${a.t === 'c' ? 'c' : ''}">${esc(a.code || '—')}</div><div><b>${esc(a.z)}</b> <span class="tag">${esc(a.c)}</span>${a.t === 'c' ? ' <span class="tag o">貨運</span>' : a.t === 'b' ? ' <span class="tag">商務航空</span>' : ''}<div class="e">${esc(a.e)}</div>${AIR_NOTE[a.z] ? `<div class="nt">${esc(AIR_NOTE[a.z])}</div>` : ''}</div></div>`).join('') || '<p class="sub">找不到符合的航空公司</p>';
+  paint($('#aList'), L.map(a => `<div class="al"><div class="code ${a.t === 'c' ? 'c' : ''}">${esc(a.code || '—')}</div><div><b>${esc(a.z)}</b> <span class="tag">${esc(a.c)}</span>${a.t === 'c' ? ' <span class="tag o">貨運</span>' : a.t === 'b' ? ' <span class="tag">商務航空</span>' : ''}<div class="e">${esc(a.e)}</div>${AIR_NOTE[a.z] ? `<div class="nt">${esc(AIR_NOTE[a.z])}</div>` : ''}</div></div>`).join('') || '<p class="sub">找不到符合的航空公司</p>');
 };
-$('#aChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { aF = b.dataset.a; renderAir(); } });
+$('#aChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { aF = b.dataset.a; renderAir(); center(b); fresh($('#aList')); } });
 $('#aq').addEventListener('input', renderAir);
 let aqA = null, aqShow = false;
 const aqDraw = () => {
@@ -213,9 +263,9 @@ const aqDraw = () => {
     ? `<div><div class="sub small">${esc(aqA.e)}</div><div class="quote">${esc(aqA.z)}</div><div class="sub">${esc(aqA.c)}${aqA.code ? ' · 代碼 ' + esc(aqA.code) : ''}</div></div>`
     : `<div><div class="quote">${esc(aqA.e)}</div><div class="sub small">中文名稱是？點一下看答案</div></div>`;
 };
-const aqNext = () => { aqA = AIR[Math.floor(Math.random() * AIR.length)]; aqShow = false; aqDraw(); };
-$('#aqNext').addEventListener('click', aqNext);
-$('#aqCard').addEventListener('click', () => { aqShow = !aqShow; aqDraw(); });
+const aqNext = () => { aqA = AIR[Math.floor(Math.random() * AIR.length)]; aqShow = false; $('#aqCard')._flip?.cancel(); aqDraw(); };
+$('#aqNext').addEventListener('click', () => { aqNext(); enter([$('#aqCard')], 1); });
+$('#aqCard').addEventListener('click', () => { aqShow = !aqShow; flip($('#aqCard'), aqDraw); });
 aqNext(); renderAir();
 
 /* ---------- 官網消息 ---------- */
@@ -257,7 +307,7 @@ async function fetchNews(manual) {
     if (manual) toast(add ? `有 ${add} 則新公告` : '已是最新'); else if (add) toast(`官網有 ${add} 則新公告`);
   } else { nState = 'fail'; if (manual) toast('暫時連不上，顯示上次的資料'); }
   renderNews();
-  if ($('#v-home').classList.contains('on')) renderHome();
+  if (cur === 'home') renderHome();
 }
 function renderNewsStatus() {
   const st = $('#nsStatus'), sb = $('#nsSub');
@@ -265,20 +315,28 @@ function renderNewsStatus() {
   else if (nState === 'fail') { st.textContent = '暫時連不上官網'; sb.textContent = news ? `顯示 ${fmt(news.at)} 同步的資料` : '顯示 2026/12/15 存下的清單'; }
   else if (news) { st.textContent = '已同步官網'; sb.textContent = `上次更新 ${fmt(news.at)}，共 ${news.items.length} 則`; }
   else { st.textContent = '尚未同步'; sb.textContent = '按「更新」讀取官網'; }
-  $('#nsRefresh').disabled = nState === 'loading';
+  $('#nsRefresh').disabled = nState === 'loading'; $('#nsRefresh').setAttribute('aria-busy', nState === 'loading');
 }
+const NF = { all: '全部', new: '未讀', award: '獎項', ops: '營運', esg: 'ESG', life: '活動' };
 function renderNews() {
   renderNewsStatus(); updDot();
   const all = newsItems(), aw = all.filter(n => tagOf(n.t) === 'award').slice(0, 3);
-  $('#nsHi').innerHTML = `<h2>面試可以提的近期亮點</h2><p class="sub small">從官網公告自動挑出「獎項肯定」類，回答「你對桃勤了解多少」時可以用。</p>` + (aw.length ? aw.map(newsRow).join('') : '<p class="sub">目前沒有獎項類公告</p>');
+  paint($('#nsHi'), `<h2>面試可以提的近期亮點</h2><p class="sub small">從官網公告自動挑出「獎項肯定」類，回答「你對桃勤了解多少」時可以用。</p>` + (aw.length ? aw.map(newsRow).join('') : '<p class="sub">目前沒有獎項類公告</p>'));
   const cnt = k => k === 'all' ? all.length : k === 'new' ? all.filter(isNew).length : all.filter(n => tagOf(n.t) === k).length;
-  $('#nsChips').innerHTML = [['all', '全部'], ['new', '未讀'], ['award', '獎項'], ['ops', '營運'], ['esg', 'ESG'], ['life', '活動']].map(([k, l]) => `<button class="chip ${nF === k ? 'on' : ''}" data-nf="${k}">${l} ${cnt(k)}</button>`).join('');
+  const box = $('#nsChips');
+  if (!box.children.length) box.innerHTML = Object.keys(NF).map(k => `<button class="chip" data-nf="${k}"></button>`).join('');
+  [...box.children].forEach(b => { const k = b.dataset.nf; b.textContent = `${NF[k]} ${cnt(k)}`; b.classList.toggle('on', nF === k); });
   const L = all.filter(n => nF === 'all' || (nF === 'new' ? isNew(n) : tagOf(n.t) === nF));
-  $('#nsList').innerHTML = L.map(newsRow).join('') || '<p class="sub">沒有符合的公告</p>';
+  paint($('#nsList'), L.map(newsRow).join('') || '<p class="sub">沒有符合的公告</p>');
 }
-$('#nsChips').addEventListener('click', e => { const b = e.target.closest('[data-nf]'); if (b) { nF = b.dataset.nf; renderNews(); } });
+$('#nsChips').addEventListener('click', e => { const b = e.target.closest('[data-nf]'); if (b) { nF = b.dataset.nf; renderNews(); center(b); fresh($('#nsList')); } });
 $('#nsRefresh').addEventListener('click', () => fetchNews(true));
-$('#nsReadAll').addEventListener('click', () => { markSeen(newsItems().map(n => n.id)); renderNews(); toast('已全部標為已讀'); });
+$('#nsReadAll').addEventListener('click', () => {
+  const before = St.get('seen', []);
+  if (!newsItems().some(isNew)) { toast('沒有未讀的公告'); return; }
+  markSeen(newsItems().map(n => n.id)); renderNews();
+  toast('已全部標為已讀', { action: '復原', onAction: () => { St.set('seen', before); renderNews(); } });
+});
 const artCache = {};
 function extract(md) {
   let s = md.split('Markdown Content:')[1] || md;
@@ -292,12 +350,13 @@ document.addEventListener('click', async e => {
   const url = 'https://www.tias.com.tw/news/' + n.id;
   markSeen([n.id]); updDot();
   const tg = TAGS[tagOf(n.t)];
-  openSheet(`<div class="row"><span class="sub small">${esc(n.d)}</span><span class="tag ${tg[1]}">${tg[0]}</span></div><h2 style="margin-top:8px">${esc(n.t)}</h2><div class="article" id="art"><p class="sub">讀取內文中…</p></div><p style="margin-top:14px"><a class="btn" href="${url}" target="_blank" rel="noopener">${ic('ext')}在官網閱讀</a></p>`,
-    () => { if ($('#v-news').classList.contains('on')) renderNews(); if ($('#v-home').classList.contains('on')) renderHome(); });
+  openSheet(`<div class="row"><span class="sub small">${esc(n.d)}</span><span class="tag ${tg[1]}">${tg[0]}</span></div><h2 style="margin-top:8px">${esc(n.t)}</h2><div class="article" id="art" data-id="${esc(n.id)}"><div aria-label="讀取內文中">${'<div class="sk"></div>'.repeat(6)}</div></div><p style="margin-top:14px"><a class="btn" href="${url}" target="_blank" rel="noopener">${ic('ext')}在官網閱讀</a></p>`,
+    () => { if (cur === 'news') renderNews(); if (cur === 'home') renderHome(); });
+  const show = html => { const box = $('#art'); if (box?.dataset.id === n.id) { box.innerHTML = html; fresh(box); } };      // 已經改看另一則就不要蓋掉
   try {
     const ps = artCache[n.id] || (artCache[n.id] = extract(await getText('https://r.jina.ai/' + url, 20000)));
-    const box = $('#art'); if (box) box.innerHTML = ps.length ? ps.map(p => `<p>${esc(p)}</p>`).join('') : '<p class="sub">沒有讀到內文，請到官網閱讀。</p>';
-  } catch (err) { const box = $('#art'); if (box) box.innerHTML = '<p class="sub">暫時讀不到內文，請點下方按鈕到官網閱讀。</p>'; }
+    show(ps.length ? ps.map(p => `<p>${esc(p)}</p>`).join('') : '<p class="sub">沒有讀到內文，請到官網閱讀。</p>');
+  } catch (err) { show('<p class="sub">暫時讀不到內文，請點下方按鈕到官網閱讀。</p>'); }
 });
 const autoNews = () => { if (!news || Date.now() - news.at > 30 * 60e3) fetchNews(false); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) autoNews(); });
@@ -306,7 +365,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) auto
 const renderChecklist = () => { $('#checklist').innerHTML = CHECK.map((c, i) => `<label class="check"><input type="checkbox" data-ck="${i}" ${chk.has(i) ? 'checked' : ''}><span>${esc(c)}</span></label>`).join(''); };
 $('#checklist').addEventListener('change', e => { const i = +e.target.dataset.ck; if (e.target.checked) chk.add(i); else chk.delete(i); St.set('chk', [...chk]); });
 renderChecklist();
-$('#qList').innerHTML = QS.map((q, i) => `<details class="q ${(ans[q.id] || '').trim() ? 'done' : ''}" data-id="${q.id}"><summary><span class="qn">${i + 1}</span><span>${esc(q.q)}<br><span class="tag" style="margin-top:4px">${esc(q.s)}</span></span></summary><div class="qb"><dl><dt>考官想確認</dt><dd>${esc(q.w)}</dd><dt>回答方向</dt><dd>${esc(q.a)}</dd></dl><label class="small sub" for="a-${q.id}">我的回答（自動儲存）</label><textarea id="a-${q.id}" data-ans="${q.id}" placeholder="寫下你的版本，練習時念出來">${esc(ans[q.id] || '')}</textarea></div></details>`).join('');
+$('#qList').innerHTML = QS.map((q, i) => `<details class="q ${(ans[q.id] || '').trim() ? 'done' : ''}" data-id="${q.id}"><summary><span class="qn">${i + 1}</span><span>${esc(q.q)}<br><span class="tag" style="margin-top:4px">${esc(q.s)}</span></span></summary><div class="qb"><dl><dt>考官想確認</dt><dd>${esc(q.w)}</dd><dt>回答方向</dt><dd>${esc(q.a)}</dd></dl><label class="small sub" for="a-${q.id}">我的回答（<span>自動儲存</span>）</label><textarea id="a-${q.id}" data-ans="${q.id}" placeholder="寫下你的版本，練習時念出來">${esc(ans[q.id] || '')}</textarea></div></details>`).join('');
 const syncAnswers = () => {
   QS.forEach(q => {
     const t = $('#a-' + q.id); if (!t) return;
@@ -319,7 +378,11 @@ $('#qList').addEventListener('input', e => {
   const t = e.target.closest('[data-ans]'); if (!t) return;
   ans[t.dataset.ans] = t.value;
   t.closest('details').classList.toggle('done', !!t.value.trim());
-  clearTimeout(saveT); saveT = setTimeout(() => St.set('ans', ans), 400);
+  clearTimeout(saveT); saveT = setTimeout(() => {
+    St.set('ans', ans);
+    const s = $('span', t.previousElementSibling); s.textContent = '已儲存'; s.className = 'ok';
+    setTimeout(() => { s.textContent = '自動儲存'; s.className = ''; }, 1600);
+  }, 400);
 });
 $('#askList').innerHTML = ASKS.map(a => `<li>${esc(a)}</li>`).join('');
 let pT = null;
@@ -335,16 +398,31 @@ $('#practiceBtn').addEventListener('click', function run() {
 });
 
 /* ---------- 面試：筆試練習 ---------- */
+// 每題各自一塊，作答時只更新那一題
+$('#mcq').innerHTML = MCQ.map((_, i) => `<div class="mc" id="mc-${i}"></div>`).join('');
+const mcHtml = (m, i) => {
+  const a = mcAns[i], done = a != null;
+  return `<b>${i + 1}. ${esc(m.q)}</b>${m.o.map((o, j) => `<button class="opt ${done ? (j === m.a ? 'ok' : j === a ? 'no' : '') : ''}" data-mc="${i}" data-o="${j}" ${done ? 'disabled' : ''}>(${'ABCD'[j]}) ${esc(o)}</button>`).join('')}${done ? `<p class="small ${a === m.a ? 'ok' : 'no'}">${a === m.a ? '答對！' : '正解 (' + 'ABCD'[m.a] + ')。'}${esc(m.e)}</p>` : ''}`;
+};
 const renderMC = () => {
   let sc = 0, n = 0;
-  $('#mcq').innerHTML = MCQ.map((m, i) => {
-    const a = mcAns[i]; if (a != null) { n++; if (a === m.a) sc++; }
-    return `<div style="margin-bottom:16px"><b>${i + 1}. ${esc(m.q)}</b>${m.o.map((o, j) => `<button class="opt ${a != null ? (j === m.a ? 'ok' : j === a ? 'no' : '') : ''}" data-mc="${i}" data-o="${j}" ${a != null ? 'disabled' : ''}>(${'ABCD'[j]}) ${esc(o)}</button>`).join('')}${a != null ? `<p class="small ${a === m.a ? 'ok' : 'no'}">${a === m.a ? '答對！' : '正解 (' + 'ABCD'[m.a] + ')。'}${esc(m.e)}</p>` : ''}</div>`;
-  }).join('');
+  MCQ.forEach((m, i) => { paint($('#mc-' + i), mcHtml(m, i)); if (mcAns[i] != null) { n++; if (mcAns[i] === m.a) sc++; } });
   $('#mcScore').textContent = n ? `${sc} / ${n}` : '';
 };
-$('#mcq').addEventListener('click', e => { const b = e.target.closest('[data-mc]'); if (!b) return; mcAns[b.dataset.mc] = +b.dataset.o; St.set('mc', mcAns); renderMC(); });
-$('#mcReset').addEventListener('click', () => { mcAns = {}; St.set('mc', {}); renderMC(); });
+$('#mcq').addEventListener('click', e => {
+  const b = e.target.closest('[data-mc]'); if (!b) return;
+  const i = +b.dataset.mc, j = +b.dataset.o;
+  mcAns[i] = j; St.set('mc', mcAns); renderMC();
+  fresh($(`#mc-${i} p`));
+  if (j !== MCQ[i].a) shake($(`#mc-${i} [data-o="${j}"]`));
+});
+$('#mcReset').addEventListener('click', () => {
+  const old = mcAns;
+  if (!Object.keys(old).length) { toast('還沒有作答'); return; }
+  mcAns = {}; St.set('mc', {}); renderMC();
+  $('#mcq').closest('.g').scrollIntoView({ block: 'start', behavior: smooth() });
+  toast('已清空作答', { action: '復原', onAction: () => { mcAns = old; St.set('mc', old); renderMC(); } });
+});
 renderMC();
 $('#para').innerHTML = PARA.map(p => `<div style="margin-bottom:14px"><p class="ann" style="margin-top:0">${esc(p.en)}</p><details><summary class="sub" style="cursor:pointer">參考翻譯</summary><p style="margin-top:8px">${esc(p.zh)}</p></details></div>`).join('');
 
@@ -355,59 +433,111 @@ const vList = () => { const q = $('#vq').value.trim().toLowerCase(); return VOC.
 const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\b(the|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim();
 const alts = e => e.split('/').flatMap(s => { const m = s.match(/\(([^)]+)\)/); const b = s.replace(/\([^)]*\)/g, ''); return m ? [b, m[1]] : [b]; }).map(norm).filter(Boolean);
 const first = e => e.split(' / ')[0];
-function renderV() {
-  $('#vChips').innerHTML = VCH.map(c => `<button class="chip ${vF === c ? 'on' : ''}" data-vf="${c}">${c}${c === '不熟' ? ' ' + weak.size : ''}</button>`).join('');
-  $$('#vMode button').forEach(b => b.classList.toggle('on', b.dataset.m === vM));
-  const L = vList();
-  if (vM === 'list') {
-    $('#vBody').innerHTML = `<div class="g"><div class="row" style="margin-bottom:4px"><b>${L.length} 個單字</b><span class="sp"></span><span class="sub small">☆ 標記不熟</span></div>${L.map(v => `<div class="vw"><div><b>${esc(v.z)}${v.h ? ' <span class="tag o">考過</span>' : ''}${known.has(v.e) ? ' <span class="tag gr">記住</span>' : ''}</b><span>${esc(v.e)}</span></div><button class="ib" data-say="${esc(first(v.e))}" aria-label="發音">${ic('speak')}</button><button class="ib ${weak.has(v.e) ? 'on' : ''}" data-weak="${esc(v.e)}" aria-label="標記不熟">${ic('star')}</button></div>`).join('') || '<p class="sub">沒有符合的單字</p>'}</div>`;
-  } else if (vM === 'card') {
-    if (!L.length) { $('#vBody').innerHTML = '<div class="g"><p class="sub">這個分類沒有單字</p></div>'; return; }
-    vi = Math.min(vi, L.length - 1); const v = L[vi];
-    $('#vBody').innerHTML = `<div class="g"><div class="row" style="margin-bottom:10px"><span class="sub small">${vi + 1} / ${L.length} · ${esc(v.c)}</span><span class="sp"></span>${known.has(v.e) ? '<span class="tag gr">已記住</span>' : weak.has(v.e) ? '<span class="tag o">不熟</span>' : ''}</div><button class="card3" id="fc"><span class="zh">${esc(v.z)}</span>${vShow ? `<span class="ans">${esc(v.e)}</span>` : '<span class="sub small">點一下翻面</span>'}</button><div class="row" style="margin-top:14px;justify-content:center"><button class="btn s" id="fcPrev">上一張</button><button class="btn o" id="fcWeak">還不熟</button><button class="btn gr" id="fcKnow">記住了</button><button class="ib" data-say="${esc(first(v.e))}" aria-label="發音">${ic('speak')}</button></div></div>`;
-    $('#fc').addEventListener('click', () => { vShow = !vShow; renderV(); if (vShow) say(first(v.e)); });
-    $('#fcPrev').addEventListener('click', () => { vi = (vi - 1 + L.length) % L.length; vShow = false; renderV(); });
-    $('#fcWeak').addEventListener('click', () => { weak.add(v.e); known.delete(v.e); saveV(); vi = (vi + 1) % L.length; vShow = false; renderV(); });
-    $('#fcKnow').addEventListener('click', () => { known.add(v.e); weak.delete(v.e); saveV(); if (vF !== '不熟') vi = (vi + 1) % L.length; vShow = false; renderV(); });
-  } else {
-    if (!quiz) {
-      $('#vBody').innerHTML = `<div class="g"><h2>中翻英測驗</h2><p class="sub">從目前分類（${esc(vF)}）隨機抽 10 題，看中文輸入英文。答錯的會自動加入「不熟」。</p><button class="btn" id="qzStart" ${L.length ? '' : 'disabled'}>開始測驗</button></div>`;
-      $('#qzStart').addEventListener('click', () => { quiz = { L: shuffle(L).slice(0, 10), i: 0, sc: 0, ok: null }; renderV(); });
-      return;
-    }
-    if (quiz.i >= quiz.L.length) {
-      $('#vBody').innerHTML = `<div class="g" style="text-align:center"><p class="sub">測驗完成</p><p class="big">${quiz.sc} / ${quiz.L.length}</p><p class="sub">${quiz.sc === quiz.L.length ? '全對！' : '答錯的單字已加入「不熟」'}</p><button class="btn" id="qzAgain">再測一次</button></div>`;
-      $('#qzAgain').addEventListener('click', () => { quiz = null; renderV(); });
-      return;
-    }
-    const v = quiz.L[quiz.i];
-    $('#vBody').innerHTML = `<div class="g"><div class="row"><span class="sub small">第 ${quiz.i + 1} / ${quiz.L.length} 題</span><span class="sp"></span><b class="sub">答對 ${quiz.sc}</b></div><div class="card3" style="cursor:default;margin:12px 0"><span class="zh">${esc(v.z)}</span>${quiz.ok != null ? `<span class="ans">${esc(v.e)}</span>` : ''}</div><input type="text" id="qzIn" placeholder="輸入英文" autocomplete="off" autocapitalize="off" spellcheck="false" ${quiz.ok != null ? 'disabled' : ''} value="${esc(quiz.val || '')}"><p class="${quiz.ok ? 'ok' : 'no'}" style="margin:10px 0;font-weight:700">${quiz.ok == null ? '' : quiz.ok ? '答對！' : '再記一下'}</p><div class="row">${quiz.ok == null ? '<button class="btn" id="qzChk">檢查</button><button class="btn s" id="qzSkip">看答案</button>' : '<button class="btn" id="qzNext">下一題</button>'}</div></div>`;
-    const inp = $('#qzIn');
-    const check = skip => {
-      const val = inp.value, ok = !skip && alts(v.e).includes(norm(val));
-      quiz.ok = ok; quiz.val = val;
-      if (ok) { quiz.sc++; known.add(v.e); weak.delete(v.e); } else { weak.add(v.e); known.delete(v.e); }
-      saveV(); renderV(); say(first(v.e));
-    };
-    if (quiz.ok == null) {
-      inp.focus();
-      inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(false); });
-      $('#qzChk').addEventListener('click', () => check(false));
-      $('#qzSkip').addEventListener('click', () => check(true));
-    } else $('#qzNext').addEventListener('click', () => { quiz.i++; quiz.ok = null; quiz.val = ''; renderV(); });
-  }
+$('#vChips').innerHTML = VCH.map(c => `<button class="chip" data-vf="${c}">${c}</button>`).join('');
+const say1 = (v, id = '') => `<button class="ib" ${id} data-say="${esc(first(v.e))}" aria-label="發音">${ic('speak')}</button>`;
+const vRow = v => `<div class="vw"><div><b>${esc(v.z)}${v.h ? ' <span class="tag o">考過</span>' : ''}${known.has(v.e) ? ' <span class="tag gr">記住</span>' : ''}</b><span>${esc(v.e)}</span></div>${say1(v)}<button class="ib ${weak.has(v.e) ? 'on' : ''}" data-weak="${esc(v.e)}" aria-label="標記不熟" aria-pressed="${weak.has(v.e)}">${ic('star')}</button></div>`;
+const vTop = () => {
+  $$('#vChips .chip').forEach(b => { const c = b.dataset.vf; b.classList.toggle('on', c === vF); b.textContent = c === '不熟' ? `不熟 ${weak.size}` : c; });
+  pick($('#vMode'), $(`#vMode [data-m="${vM}"]`));
+};
+// dir：翻卡時新卡片從哪一邊進來
+function renderV(dir = 0) {
+  vTop();
+  const L = vList(), box = $('#vBody');
+  if (vM === 'list') box.innerHTML = `<div class="g"><div class="row" style="margin-bottom:4px"><b>${L.length} 個單字</b><span class="sp"></span><span class="sub small">☆ 標記不熟</span></div>${L.map(vRow).join('') || '<p class="sub">沒有符合的單字</p>'}</div>`;
+  else if (vM === 'card') renderCard(L, box, dir);
+  else renderQuiz(L, box, dir);
 }
-$('#vChips').addEventListener('click', e => { const b = e.target.closest('[data-vf]'); if (b) { vF = b.dataset.vf; St.set('vF', vF); vi = 0; vShow = false; quiz = null; renderV(); } });
-$('#vMode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { vM = b.dataset.m; St.set('vM', vM); quiz = null; vShow = false; renderV(); } });
-$('#vq').addEventListener('input', () => { vi = 0; quiz = null; renderV(); });
-$('#vBody').addEventListener('click', e => { const b = e.target.closest('[data-weak]'); if (!b) return; const k = b.dataset.weak; if (weak.has(k)) weak.delete(k); else weak.add(k); saveV(); renderV(); });
+/* 翻卡：外框只建一次，之後只換卡片內容，按鈕的回彈才不會被打斷 */
+const face = v => `<span class="zh">${esc(v.z)}</span>${vShow ? `<span class="ans">${esc(v.e)}</span>` : '<span class="sub small">點一下翻面</span>'}`;
+function renderCard(L, box, dir) {
+  if (!L.length) { box.innerHTML = '<div class="g"><p class="sub">這個分類沒有單字</p></div>'; return; }
+  vi = Math.min(vi, L.length - 1);
+  const v = L[vi];
+  if (!$('#fc')) box.innerHTML = `<div class="g"><div class="row" id="fcTop" style="margin-bottom:10px;min-height:28px"></div><button class="card3" id="fc"></button><div class="row" style="margin-top:14px;justify-content:center"><button class="btn s" data-fc="prev">上一張</button><button class="btn o" data-fc="weak">還不熟</button><button class="btn gr" data-fc="know">記住了</button>${say1(v, 'id="fcSay"')}</div></div>`;
+  $('#fcTop').innerHTML = `<span class="sub small">${vi + 1} / ${L.length} · ${esc(v.c)}</span><span class="sp"></span>${known.has(v.e) ? '<span class="tag gr">已記住</span>' : weak.has(v.e) ? '<span class="tag o">不熟</span>' : ''}`;
+  $('#fcSay').dataset.say = first(v.e);
+  const c = $('#fc'); c._flip?.cancel(); c.innerHTML = face(v);
+  if (dir) enter([c], dir);
+}
+function cardAct(act) {
+  const L = vList(), v = L[vi]; if (!v) return;
+  if (act === 'prev') vi = (vi - 1 + L.length) % L.length;
+  if (act === 'weak') { weak.add(v.e); known.delete(v.e); saveV(); vi = (vi + 1) % L.length; }
+  if (act === 'know') { known.add(v.e); weak.delete(v.e); saveV(); if (vF !== '不熟') vi = (vi + 1) % L.length; }
+  vShow = false; renderV(act === 'prev' ? -1 : 1);
+}
+/* 中翻英測驗：輸入框一直留著，手機鍵盤不會每題收起來又跳出來 */
+function renderQuiz(L, box, dir) {
+  if (!quiz) {
+    box.innerHTML = `<div class="g"><h2>中翻英測驗</h2><p class="sub">從目前分類（${esc(vF)}）隨機抽 10 題，看中文輸入英文。答錯的會自動加入「不熟」。</p><button class="btn" data-qz="start" ${L.length ? '' : 'disabled'}>開始測驗</button></div>`;
+    return;
+  }
+  if (quiz.i >= quiz.L.length) {
+    box.innerHTML = `<div class="g" style="text-align:center"><p class="sub">測驗完成</p><p class="big"><span>${quiz.sc}</span> / ${quiz.L.length}</p><p class="sub">${quiz.sc === quiz.L.length ? '全對！' : '答錯的單字已加入「不熟」'}</p><button class="btn" data-qz="again">再測一次</button></div>`;
+    fresh(box); countUp($('.big span'), quiz.sc);
+    return;
+  }
+  const v = quiz.L[quiz.i], done = quiz.ok != null;
+  if (!$('#qzIn')) box.innerHTML = '<div class="g"><div class="row" id="qzTop"></div><div class="card3" id="qzCard" style="cursor:default;margin:12px 0"></div><input type="text" id="qzIn" placeholder="輸入英文" aria-label="輸入英文" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><p id="qzMsg" role="status" style="margin:10px 0;min-height:1.6em;font-weight:700"></p><div class="row" id="qzBtns"></div></div>';
+  $('#qzTop').innerHTML = `<span class="sub small">第 ${quiz.i + 1} / ${quiz.L.length} 題</span><span class="sp"></span><b class="sub">答對 ${quiz.sc}</b>`;
+  $('#qzCard').innerHTML = `<span class="zh">${esc(v.z)}</span>${done ? `<span class="ans">${esc(v.e)}</span>` : ''}`;
+  $('#qzMsg').textContent = done ? (quiz.ok ? '答對！' : '再記一下') : '';
+  $('#qzMsg').className = quiz.ok ? 'ok' : 'no';
+  $('#qzBtns').innerHTML = done ? '<button class="btn" data-qz="next">下一題</button>' : '<button class="btn" data-qz="check">檢查</button><button class="btn s" data-qz="skip">看答案</button>';
+  const inp = $('#qzIn');
+  inp.className = done ? (quiz.ok ? 'good' : 'bad') : '';
+  if (done) fresh($('#qzCard .ans'));
+  else { inp.value = ''; inp.focus({ preventScroll: true }); if (dir) enter([$('#qzCard')], dir); }
+}
+function quizAct(act) {
+  if (act === 'start') { quiz = { L: shuffle(vList()).slice(0, 10), i: 0, sc: 0, ok: null }; renderV(1); return; }
+  if (act === 'again') { quiz = null; renderV(); fresh($('#vBody')); return; }
+  if (act === 'next') { quiz.i++; quiz.ok = null; quiz.val = ''; renderV(1); return; }
+  const v = quiz.L[quiz.i], inp = $('#qzIn'), ok = act === 'check' && alts(v.e).includes(norm(inp.value));
+  quiz.ok = ok; quiz.val = inp.value;
+  if (ok) { quiz.sc++; known.add(v.e); weak.delete(v.e); } else { weak.add(v.e); known.delete(v.e); }
+  saveV(); renderV(); say(first(v.e));
+  if (!ok) shake(inp);
+}
+$('#vBody').addEventListener('keydown', e => {
+  if (e.target.id !== 'qzIn' || e.key !== 'Enter' || e.isComposing || e.repeat) return;
+  quizAct(quiz.ok == null ? 'check' : 'next');
+});
+$('#vBody').addEventListener('input', e => { if (e.target.id === 'qzIn' && quiz.ok != null) e.target.value = quiz.val; });      // 對完答案就不能再改
+$('#vBody').addEventListener('mousedown', e => { if ($('#qzIn') && e.target.closest('[data-qz]')) e.preventDefault(); });      // 按按鈕時游標留在輸入框
+// 標記不熟：只更新那顆星星，不重畫整個清單
+const setWeak = (k, on) => { if (on) weak.add(k); else weak.delete(k); saveV(); };
+async function toggleWeak(b) {
+  const k = b.dataset.weak, on = !weak.has(k);
+  setWeak(k, on); vTop();
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); pop(b.firstElementChild);
+  if (on || vF !== '不熟') return;
+  toast('已移出「不熟」', { action: '復原', onAction: () => { setWeak(k, true); if (vM !== 'quiz') renderV(); } });
+  await collapse(b.closest('.vw'));
+  if (vM === 'list') renderV();
+}
+$('#vBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.weak) toggleWeak(b);
+  else if (b.dataset.fc) cardAct(b.dataset.fc);
+  else if (b.dataset.qz) quizAct(b.dataset.qz);
+  else if (b.id === 'fc') {
+    const v = vList()[vi]; vShow = !vShow;
+    flip(b, () => { b.innerHTML = face(v); });
+    if (vShow) say(first(v.e));
+  }
+});
+$('#vChips').addEventListener('click', e => { const b = e.target.closest('[data-vf]'); if (b) { vF = b.dataset.vf; St.set('vF', vF); vi = 0; vShow = false; quiz = null; $('#vBody').innerHTML = ''; renderV(); center(b); fresh($('#vBody')); } });
+$('#vMode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b && b.dataset.m !== vM) { vM = b.dataset.m; St.set('vM', vM); quiz = null; vShow = false; $('#vBody').innerHTML = ''; renderV(); fresh($('#vBody')); } });
+$('#vq').addEventListener('input', () => { vi = 0; quiz = null; $('#vBody').innerHTML = ''; renderV(); });
 renderV();
 
 $('#sentList').innerHTML = SENT.map(([z, e, h], i) => `<details class="q"><summary><span class="qn">${i + 1}</span><span>${esc(z)}${h ? ' <span class="tag o">考過</span>' : ''}</span></summary><div class="qb"><p style="color:var(--blue);font-weight:600">${esc(e)}</p><button class="btn s" data-say="${esc(e)}">${ic('speak')}聽一次</button></div></details>`).join('');
-$('#sentAll').addEventListener('click', () => { const ds = $$('#sentList details'), open = !ds.every(d => d.open); ds.forEach(d => { d.open = open; }); $('#sentAll').textContent = open ? '全部收合' : '全部展開'; });
+$('#sentAll').addEventListener('click', () => { const ds = $$('#sentList details'), open = !ds.every(d => d.open); ds.forEach(d => { if (d.open !== open) fold(d, open); }); $('#sentAll').textContent = open ? '全部收合' : '全部展開'; });
 
-$$('#rate button').forEach(b => b.classList.toggle('on', +b.dataset.r === rate));
-$('#rate').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; rate = +b.dataset.r; St.set('rate', rate); $$('#rate button').forEach(x => x.classList.toggle('on', x === b)); });
+pick($('#rate'), $$('#rate button').find(b => +b.dataset.r === rate) || $('#rate [data-r="1"]'));
+$('#rate').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; rate = +b.dataset.r; St.set('rate', rate); pick($('#rate'), b); });
 $('#paList').innerHTML = PA.map((p, i) => `<div class="g"><div class="row"><span class="tag b">${esc(p.t)}</span><span class="sp"></span><span class="sub small">${p.en.split(/\s+/).length} 字</span></div><p class="ann">${esc(p.en)}</p><div class="row"><button class="btn s" data-say="${esc(p.en)}">${ic('speak')}聽示範</button><button class="btn" data-rd="${i}">計時朗讀</button><b class="sub" id="rd${i}"></b></div></div>`).join('');
 let rdT = null, rdI = -1, rd0 = 0;
 $('#paList').addEventListener('click', e => {
@@ -427,9 +557,9 @@ $('#paGrid').innerHTML = NATO.map((w, i) => `<button data-say="${w}"><b>${String
 let spC = '', spShow = false;
 const spell = s => [...s].map(ch => /[A-Z]/.test(ch) ? NATO[ch.charCodeAt(0) - 65] : NUMS[+ch]).join(' ');
 const spDraw = () => { $('#spCard').innerHTML = `<div><div class="sub small">${spShow ? '' : '先自己念，再點一下看答案'}</div><div class="quote" style="font-size:30px;letter-spacing:.08em">${spC}</div>${spShow ? `<div style="color:var(--blue);font-weight:700;font-size:18px">${spell(spC)}</div>` : ''}</div>`; };
-const spNext = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ', D = '0123456789'; spC = Array.from({ length: 6 }, (_, i) => (i < 3 || Math.random() < 0.4) ? A[Math.floor(Math.random() * A.length)] : D[Math.floor(Math.random() * 10)]).join(''); spShow = false; spDraw(); };
-$('#spNext').addEventListener('click', spNext);
-$('#spCard').addEventListener('click', () => { spShow = !spShow; spDraw(); if (spShow) say(spell(spC), 0.95); });
+const spNext = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ', D = '0123456789'; spC = Array.from({ length: 6 }, (_, i) => (i < 3 || Math.random() < 0.4) ? A[Math.floor(Math.random() * A.length)] : D[Math.floor(Math.random() * 10)]).join(''); spShow = false; $('#spCard')._flip?.cancel(); spDraw(); };
+$('#spNext').addEventListener('click', () => { spNext(); enter([$('#spCard')], 1); });
+$('#spCard').addEventListener('click', () => { spShow = !spShow; flip($('#spCard'), spDraw); if (spShow) say(spell(spC), 0.95); });
 spNext();
 
 /* ---------- 雲端資料更新時重畫 ---------- */
@@ -442,15 +572,15 @@ St.subscribe(keys => {
   if (data.includes('chk')) renderChecklist();
   if (data.includes('ans')) syncAnswers();
   if (data.includes('mc')) renderMC();
-  if (data.includes('seen')) { updDot(); if ($('#v-news').classList.contains('on')) renderNews(); }
-  if ($('#v-home').classList.contains('on')) renderHome();
+  if (data.includes('seen')) { updDot(); if (cur === 'news') renderNews(); }
+  if (cur === 'home') renderHome();
 });
 
 /* ---------- 啟動 ---------- */
 $$('svg[data-i]').forEach(s => { s.innerHTML = `<path d="${P[s.dataset.i]}"/>`; });
 applyTheme();
 renderAcct();
-go(location.hash.slice(1) || 'home', null, true);
+go(location.hash.slice(1) || 'home');
 updDot();
 autoNews();
 St.init();

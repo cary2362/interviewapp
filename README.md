@@ -11,6 +11,7 @@
 | `js/data.js` | **複習內容都在這裡**（服務、航空、單字、題庫、練習題、公告快照） |
 | `js/config.js` | **Firebase 設定填這裡**（`null` = 本機模式） |
 | `js/store.js` | 本機儲存與 Firestore 同步（`users/{uid}/progress/main`） |
+| `js/ui.js` | 介面元件：換頁動畫、底部面板、對話框、提示訊息（做法和股票帳、旅帳相同） |
 | `firestore.rules` | 資料庫安全規則（貼到 Firebase 主控台） |
 | `Screenshot_*.jpg` | 面試趣截圖（**不會**上傳 GitHub） |
 | `serve.ps1` | 本機測試：`.\serve.ps1` 後開 http://localhost:5173 |
