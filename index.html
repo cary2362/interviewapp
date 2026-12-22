@@ -21,7 +21,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=1.4.0">
+<link rel="stylesheet" href="css/app.css?v=1.5.0">
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
@@ -442,10 +442,15 @@
       <div class="row" style="margin-top:14px"><button class="btn" data-go="vocab" data-seg="words">練單字</button><button class="btn s" data-go="vocab" data-seg="sent">練句子</button><button class="btn s" data-go="company" data-seg="svc">默寫服務</button></div>
     </div>
     <div class="g">
-      <div class="row"><h2 style="margin:0">英文選擇題練習</h2><span class="sp"></span><b id="mcScore" class="sub"></b></div>
-      <p class="note" style="margin-left:0">自編練習題，題型比照面試者描述。</p>
+      <div class="row"><h2 style="margin:0">今日英文選擇題</h2><span class="sp"></span><b id="mcScore" class="sub"></b></div>
+      <p class="note" style="margin-left:0">題庫共 100 題，每天自動換 5 題，20 天輪完一遍。自編練習題，題型比照面試者描述。</p>
       <div id="mcq"></div>
       <button class="btn s" id="mcReset" style="margin-top:8px">重新作答</button>
+    </div>
+    <div class="g" id="mcOldCard" hidden>
+      <h2>之前答錯的選擇題</h2>
+      <p class="note" style="margin-left:0" id="mcRest"></p>
+      <div id="mcOld"></div>
     </div>
     <div class="g">
       <h2>段落英翻中練習</h2>
@@ -515,6 +520,6 @@
 <div class="sheet" id="sheet" hidden><div class="scrim"></div><div class="panel" role="dialog" aria-modal="true" tabindex="-1"><div class="grab" aria-hidden="true"></div><button class="x" id="sheetX" aria-label="關閉">×</button><div id="sheetBody"></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script type="module" src="js/app.js?v=1.4.0"></script>
+<script type="module" src="js/app.js?v=1.5.0"></script>
 </body>
 </html>

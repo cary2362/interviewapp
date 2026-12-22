@@ -1,6 +1,6 @@
 // 桃勤面試複習：畫面與互動
 import * as St from './store.js';
-import { today as dayNo, next, plan, right, NEW_A_DAY, STEP } from './srs.js';
+import { today as dayNo, next, plan, right, NEW_A_DAY, STEP, dayMc, answerMc, missedMc, MC_A_DAY } from './srs.js';
 import { initMock, redrawMock, matchSvc } from './mock.js';
 import { pick, paint, leave, enter, fresh, pop, shake, flip, fold, collapse, countUp, reduced, smooth, hist, openSheet, closeSheet, ask, toast } from './ui.js';
 import { SERVICES, AIR, AIR_NOTE, REG, VOC, CATS, SENT, PA, NATO, NUMS, QS, ASKS, CHECK, MCQ, PARA, SNAP } from './data.js';
@@ -66,7 +66,9 @@ const fillSrs = () => {
 const loadState = () => {
   known = new Set(St.get('known', [])); weak = new Set(St.get('weak', [])); srs = St.get('srs', {});
   fillSrs();
-  chk = new Set(St.get('chk', [])); ans = St.get('ans', {}); mcAns = St.get('mc', {});
+  chk = new Set(St.get('chk', [])); ans = St.get('ans', {});
+  // 舊版只記選了哪個選項：當時答錯的當作「之前答錯」，會再出現
+  mcAns = Object.fromEntries(Object.entries(St.get('mc', {})).filter(([i, v]) => MCQ[i] && v != null).map(([i, v]) => [i, Array.isArray(v) ? v : [v, 0, v === MCQ[i].a ? 0 : 1]]));
 };
 loadState();
 const saveV = () => { St.set('known', [...known]); St.set('weak', [...weak]); St.set('srs', srs); };
@@ -414,30 +416,41 @@ $('#practiceBtn').addEventListener('click', function run() {
 });
 
 /* ---------- 面試：筆試練習 ---------- */
-// 每題各自一塊，作答時只更新那一題
-$('#mcq').innerHTML = MCQ.map((_, i) => `<div class="mc" id="mc-${i}"></div>`).join('');
-const mcHtml = (m, i) => {
-  const a = mcAns[i], done = a != null;
-  return `<b>${i + 1}. ${esc(m.q)}</b>${m.o.map((o, j) => `<button class="opt ${done ? (j === m.a ? 'ok' : j === a ? 'no' : '') : ''}" data-mc="${i}" data-o="${j}" ${done ? 'disabled' : ''}>(${'ABCD'[j]}) ${esc(o)}</button>`).join('')}${done ? `<p class="small ${a === m.a ? 'ok' : 'no'}">${a === m.a ? '答對！' : '正解 (' + 'ABCD'[m.a] + ')。'}${esc(m.e)}</p>` : ''}`;
+// 每天換 5 題，之前答錯的另外列在下面。每題各自一塊，作答時只更新那一題
+let mcKey = '';
+const mcNow = i => { const a = mcAns[i]; return a && a[1] === dayNo() && a[0] > -1 ? a[0] : null; };   // 今天選了哪個，還沒作答是 null
+const mcHtml = (i, no) => {
+  const m = MCQ[i], a = mcNow(i), done = a !== null;
+  return `<b>${no}. ${esc(m.q)}</b>${m.o.map((o, j) => `<button class="opt ${done ? (j === m.a ? 'ok' : j === a ? 'no' : '') : ''}" data-mc="${i}" data-o="${j}" ${done ? 'disabled' : ''}>(${'ABCD'[j]}) ${esc(o)}</button>`).join('')}${done ? `<p class="small ${a === m.a ? 'ok' : 'no'}">${a === m.a ? '答對！' : '正解 (' + 'ABCD'[m.a] + ')。'}${esc(m.e)}</p>` : ''}`;
 };
+const mcScore = () => { const L = dayMc(MCQ.length).filter(i => mcNow(i) !== null); return { n: L.length, sc: L.filter(i => mcNow(i) === MCQ[i].a).length }; };
 const renderMC = () => {
-  let sc = 0, n = 0;
-  MCQ.forEach((m, i) => { paint($('#mc-' + i), mcHtml(m, i)); if (mcAns[i] != null) { n++; if (mcAns[i] === m.a) sc++; } });
-  $('#mcScore').textContent = n ? `${sc} / ${n}` : '';
+  const now = dayMc(MCQ.length), old = missedMc(mcAns, MCQ.length), key = now + '|' + old.show, { n, sc } = mcScore();
+  if (key !== mcKey) {                                   // 換日，或另一台裝置有新紀錄
+    mcKey = key;
+    [['#mcq', now], ['#mcOld', old.show]].forEach(([s, L]) => { $(s).innerHTML = L.map(i => `<div class="mc" id="mc-${i}"></div>`).join(''); });
+  }
+  [now, old.show].forEach(L => L.forEach((i, k) => paint($('#mc-' + i), mcHtml(i, k + 1))));
+  $('#mcScore').textContent = n ? `答對 ${sc} / ${MC_A_DAY}` : '';
+  $('#mcOldCard').hidden = !old.show.length;
+  $('#mcRest').textContent = '答對就會從這裡移除，答錯的隔天再考一次。' + (old.rest ? `後面還有 ${old.rest} 題，會陸續出現。` : '');
 };
-$('#mcq').addEventListener('click', e => {
+$('#examRest').addEventListener('click', e => {
   const b = e.target.closest('[data-mc]'); if (!b) return;
-  const i = +b.dataset.mc, j = +b.dataset.o;
-  mcAns[i] = j; St.set('mc', mcAns); renderMC();
+  const i = +b.dataset.mc, j = +b.dataset.o, ok = j === MCQ[i].a;
+  mcAns[i] = answerMc(mcAns[i], j, ok); St.set('mc', mcAns); renderMC();
   fresh($(`#mc-${i} p`));
-  if (j !== MCQ[i].a) shake($(`#mc-${i} [data-o="${j}"]`));
+  if (!ok) shake($(`#mc-${i} [data-o="${j}"]`));
+  const { n, sc } = mcScore();
+  if (n === MC_A_DAY && dayMc(MCQ.length).includes(i)) toast(`今天的 ${MC_A_DAY} 題完成了，答對 ${sc} 題`);
 });
 $('#mcReset').addEventListener('click', () => {
-  const old = mcAns;
-  if (!Object.keys(old).length) { toast('還沒有作答'); return; }
-  mcAns = {}; St.set('mc', {}); renderMC();
+  if (!mcScore().n) { toast('今天的題目還沒有作答'); return; }
+  const old = { ...mcAns };
+  dayMc(MCQ.length).forEach(i => { if (mcAns[i]) mcAns[i] = [-1, dayNo(), mcAns[i][2]]; });
+  St.set('mc', mcAns); renderMC();
   $('#mcq').closest('.g').scrollIntoView({ block: 'start', behavior: smooth() });
-  toast('已清空作答', { action: '復原', onAction: () => { mcAns = old; St.set('mc', old); renderMC(); } });
+  toast('已清空今天的作答', { action: '復原', onAction: () => { mcAns = old; St.set('mc', old); renderMC(); } });
 });
 renderMC();
 $('#para').innerHTML = PARA.map(p => `<div style="margin-bottom:14px"><p class="ann" style="margin-top:0">${esc(p.en)}</p><details><summary class="sub" style="cursor:pointer">參考翻譯</summary><p style="margin-top:8px">${esc(p.zh)}</p></details></div>`).join('');
@@ -600,7 +613,7 @@ $('#vq').addEventListener('input', () => { vi = 0; quiz = null; $('#vBody').inne
 renderV();
 initMock({ grade, shuffle, isWeak: e => weak.has(e), refresh: () => { if (vM !== 'quiz') renderV(); else vTop(); } });
 // 隔天再打開時，更新今天要複習的數量
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { vTop(); if (cur === 'home') renderHome(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { vTop(); renderMC(); if (cur === 'home') renderHome(); } });
 
 $('#sentList').innerHTML = SENT.map(([z, e, h], i) => `<details class="q"><summary><span class="qn">${i + 1}</span><span>${esc(z)}${h ? ' <span class="tag o">考過</span>' : ''}</span></summary><div class="qb"><p style="color:var(--blue);font-weight:600">${esc(e)}</p><button class="btn s" data-say="${esc(e)}">${ic('speak')}聽一次</button></div></details>`).join('');
 $('#sentAll').addEventListener('click', () => { const ds = $$('#sentList details'), open = !ds.every(d => d.open); ds.forEach(d => { if (d.open !== open) fold(d, open); }); $('#sentAll').textContent = open ? '全部收合' : '全部展開'; });

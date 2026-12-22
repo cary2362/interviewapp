@@ -31,3 +31,21 @@ export function plan(words, srs, max = NEW_A_DAY, day = today()) {
 const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\b(the|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim();
 const alts = e => e.split('/').flatMap(s => { const m = s.match(/\(([^)]+)\)/); const b = s.replace(/\([^)]*\)/g, ''); return m ? [b, m[1]] : [b]; }).map(norm).filter(Boolean);
 export const right = (e, text) => alts(e).includes(norm(text));
+
+/* ---------- 每日選擇題 ---------- */
+// 每題存成 [選了第幾個, 哪天作答, 哪天答錯]；沒答錯或已經訂正，最後一個是 0；按「重新作答」後第一個是 -1
+
+/** 每天換幾題；之前答錯的一天也最多出現這麼多題 */
+export const MC_A_DAY = 5;
+/** 今天的題目（n：題庫共幾題）。只用日期計算，同一天在手機和電腦上看到的是同一組。
+ *  每次往後跳 37 題，文法、用語和對話才會混著出現；所以 n 不能是 37 的倍數 */
+export const dayMc = (n, day = today()) => Array.from({ length: MC_A_DAY }, (_, k) => (day % Math.ceil(n / MC_A_DAY) * MC_A_DAY + k) * 37 % n);
+/** 作答後的新紀錄。同一天先錯後對，隔天還是要再考 */
+export const answerMc = (e, j, ok, day = today()) => [j, day, !ok || (e && e[2] === day) ? day : 0];
+/** 之前答錯、還沒答對的題目，拖最久的先出；今天已經重考過的留在畫面上。rest：排在後面還沒出現的題數 */
+export function missedMc(mc, n, day = today()) {
+  const now = dayMc(n, day), L = Object.keys(mc).map(Number).filter(i => i < n && !now.includes(i));
+  const did = L.filter(i => mc[i][1] === day), left = L.filter(i => mc[i][1] < day && mc[i][2]).sort((a, b) => mc[a][2] - mc[b][2] || a - b);
+  const add = left.slice(0, Math.max(0, MC_A_DAY - did.length));
+  return { show: [...did, ...add].sort((a, b) => a - b), rest: left.length - add.length };
+}
