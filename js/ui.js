@@ -65,6 +65,44 @@ export function countUp(el, n, suffix = '', ms = 700) {
   })(t0);
   setTimeout(() => { el.textContent = n + suffix; }, ms + 60);      // 動畫被系統暫停時，數字也不會停在半路
 }
+/* 滾動數字：每一位是一條 0～9 的直條，改 --d 就會滾到新的數字。位數從右邊對齊 */
+const isDigit = c => c >= '0' && c <= '9';
+function rollCell(c, k) {
+  const el = document.createElement('span');
+  if (isDigit(c)) { el.className = 'rd'; el.innerHTML = `<span class="rc" style="--d:${c};--k:${k}">${[...'0123456789'].map(x => `<i>${x}</i>`).join('')}</span>`; }
+  else el.textContent = c;
+  return el;
+}
+/** 從 from 滾到 to；from 沒給就從目前的數字開始 */
+export function rollTo(el, to, from) {
+  const text = String(to), old = from == null ? el.dataset.n ?? text : String(from);
+  el.dataset.n = text;
+  if (reduced() || old === text) { el.textContent = text; return; }
+  el.innerHTML = '<span class="sr"></span><span class="roll" aria-hidden="true"></span>';
+  el.firstChild.textContent = text;
+  const pad = old.padStart(text.length, '0').slice(-text.length), box = el.lastChild;
+  box.append(...[...pad].map((c, i) => rollCell(isDigit(text[i]) ? c : text[i], text.length - 1 - i)));
+  void box.offsetWidth;                                  // 先停在舊的數字，再一起滾
+  [...text].forEach((c, i) => { if (isDigit(c)) box.children[i].firstElementChild.style.setProperty('--d', c); });
+}
+/** 完成一項任務後，一道光沿著大卡的邊框繞一圈 */
+export function beam(card) {
+  if (reduced()) return;
+  card.querySelectorAll('.beam').forEach(x => x.remove());
+  const el = document.createElement('span');
+  el.className = 'beam';
+  el.addEventListener('animationend', () => el.remove());
+  card.prepend(el);
+}
+/** 開口練習時不讓螢幕自動變暗（不支援的手機就照常） */
+let lock = null, want = false;
+export async function awake(on) {
+  want = on;
+  try {
+    if (on && !lock) { const l = await navigator.wakeLock.request('screen'); if (want) lock = l; else await l.release(); }
+    else if (!on && lock) { const l = lock; lock = null; await l.release(); }
+  } catch (e) { lock = null; }
+}
 /** 翻卡：先轉到側面，換內容後再轉回來。swap() 要畫出「目前」的狀態，連點才不會錯 */
 export function flip(el, swap) {
   el._flip?.cancel();
@@ -116,15 +154,33 @@ addEventListener('popstate', () => {
 /* ---------- 底部面板 ---------- */
 const ov = $('#sheet'), panel = $('.panel', ov), scrim = $('.scrim', ov), body = $('#sheetBody');
 let open = false, onClose = null, openedAt = 0, timer = 0, from = null;
+let src = null, morph = null;            // 明細卡是從哪個元素放大的、正在播的動畫
 const clearDrag = () => { ov.classList.remove('dragging'); panel.style.transform = scrim.style.opacity = ''; };
 
-export function openSheet(html, cb) {
+// 從小卡放大成明細卡，關閉時縮回原來的位置（參考 Motion Primitives 的 Morphing Dialog）
+function grow(show) {
+  if (morph?.playState === 'running') { morph.reverse(); return morph.finished; }
+  const c = panel.getBoundingClientRect(), t = src.getBoundingClientRect(), side = (c.width - t.width) / 2;
+  const seen = src.isConnected && t.width && t.bottom > 0 && t.top < innerHeight;
+  const small = seen
+    ? { transform: `translate(${t.left + t.width / 2 - c.left - c.width / 2}px, ${t.top - c.top}px)`, clipPath: `inset(0px ${side}px ${Math.max(0, c.height - t.height)}px ${side}px round 20px)`, opacity: 1 }
+    : { transform: 'translateY(24px)', clipPath: 'inset(0px 0px 0px 0px round 24px)', opacity: 0 };
+  const full = { transform: 'none', clipPath: 'inset(0px 0px 0px 0px round 24px)', opacity: 1 };
+  morph = panel.animate(show ? [small, full] : [full, small], { duration: show ? 420 : 300, easing: EASE_IOS, fill: show ? 'backwards' : 'forwards' });
+  return morph.finished;
+}
+const settleCard = () => { morph?.cancel(); morph = null; src?.classList.remove('lifted'); src = null; };
+
+/** el：從哪張小卡放大（沒給就是從底部滑上來的面板） */
+export function openSheet(html, cb, el = null) {
   body.innerHTML = html; panel.scrollTop = 0; onClose = cb || null;
   if (open) { enter([body], 1); return; }      // 面板已經開著，只換內容（例如「下一題」）
-  clearTimeout(timer);
+  clearTimeout(timer); settleCard();
   const act = document.activeElement;
   from = act?.matches(':focus-visible') ? act : null;   // 只有用鍵盤時才把焦點還回去
   clearDrag(); ov.classList.remove('closing'); ov.hidden = false;
+  ov.classList.toggle('pop', !!el);
+  if (el) { src = el; if (!reduced()) { grow(true).catch(() => { /* 還沒放大完就換了 */ }); el.classList.add('lifted'); } }
   open = true; openedAt = performance.now();
   document.documentElement.classList.add('sheeting');
   act?.blur?.();
@@ -138,10 +194,11 @@ function hide() {
   const cb = onClose; onClose = null; cb?.();
   try { speechSynthesis.cancel(); } catch (e) { /* 沒有語音功能 */ }
   document.documentElement.classList.remove('sheeting');
-  const done = () => { ov.hidden = true; ov.classList.remove('closing'); clearDrag(); };
+  const done = () => { ov.hidden = true; ov.classList.remove('closing'); clearDrag(); settleCard(); };
   if (reduced()) { done(); return; }
   ov.classList.remove('dragging'); ov.classList.add('closing');
-  timer = setTimeout(done, 230);
+  if (src) { const s = src; grow(false).then(() => { if (!open && src === s) { clearTimeout(timer); done(); } }, () => { /* 又點了另一張 */ }); }
+  timer = setTimeout(done, src ? 480 : 230);
 }
 export function closeSheet() {
   if (!open) return;
@@ -151,7 +208,7 @@ export function closeSheet() {
 // 按住把手或標題往下拖就能關閉；拖不夠遠會彈回去
 let d = null;
 panel.addEventListener('pointerdown', e => {
-  if (!open || e.button || !matchMedia('(max-width: 759px)').matches) return;
+  if (!open || src || e.button || !matchMedia('(max-width: 759px)').matches) return;
   if (!e.target.closest('.grab, h2') || e.target.closest('button, a')) return;
   d = { y: e.clientY, dy: 0, lastY: e.clientY, lastT: e.timeStamp, v: 0, h: panel.offsetHeight };
   panel.setPointerCapture(e.pointerId);
@@ -210,12 +267,16 @@ export function ask({ title, message = '', ok = '確定', danger = false }) {
   });
 }
 
-/* ---------- 提示訊息（可以帶「復原」按鈕） ---------- */
+/* ---------- 提示訊息：螢幕頂部的膠囊，點一下可以提早收起（可以帶「復原」按鈕） ---------- */
+const ICO = { ok: 'M5.5 12.5l4.2 4.2L18.5 8', warn: 'M12 6v7.5M12 17.5h.01', del: 'M5 7.5h14M9.5 7.5V5h5v2.5M7 7.5l.8 11.5h8.4L17 7.5' };
 let toastT;
-export function toast(msg, { action = '', onAction = null } = {}) {
-  const t = $('#toast');
-  t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action)}</button>` : ''}`;
-  if (action) $('button', t).onclick = () => { t.classList.remove('on'); onAction(); };
-  t.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), action ? 6000 : 2200);
+export function toast(msg, { kind = 'ok', action = '', onAction = null } = {}) {
+  const root = $('#toast'), again = !!$('.toast:not(.out)', root);      // 前一則還在時直接換內容，不重新落下
+  const el = document.createElement('div');
+  el.className = `toast ${kind}${again ? ' again' : ''}`;
+  el.innerHTML = `<div class="island"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[kind]}"/></svg></i><span>${esc(msg)}</span>${action ? `<button type="button">${esc(action)}</button>` : ''}</div>`;
+  root.replaceChildren(el);
+  const shut = () => { if (el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 260); };
+  el.addEventListener('click', e => { if (e.target.closest('button')) onAction?.(); shut(); });
+  clearTimeout(toastT); toastT = setTimeout(shut, action ? 6000 : 2600);
 }

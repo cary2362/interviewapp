@@ -49,3 +49,26 @@ export function missedMc(mc, n, day = today()) {
   const add = left.slice(0, Math.max(0, MC_A_DAY - did.length));
   return { show: [...did, ...add].sort((a, b) => a - b), rest: left.length - add.length };
 }
+
+/* ---------- 中英互翻、公司題默寫 ---------- */
+// 每題存成 [第幾級, 下次複習日, 第一次練的日子, 最近一次練的日子]
+
+/** v：0 不會（明天再考）、1 差一點（後天再考）、2 對了（照單字的間隔往後排） */
+export const rate = (e, v, day = today()) => [...(v === 1 ? [0, day + 2, e ? e[2] : day] : next(e, v === 2, day)).slice(0, 3), day];
+/** 挑下一題：之前不會的先考，再來是沒練過的，最後才是到期要複習的；今天練過的不重複 */
+export function pickOne(ids, log, day = today()) {
+  const left = ids.filter(k => !log[k] || log[k][3] !== day), at = k => log[k];
+  const early = (a, b) => at(a)[1] - at(b)[1] || at(a)[0] - at(b)[0];
+  const seen = left.filter(at).sort(early);
+  return seen.find(k => at(k)[1] <= day && !at(k)[0]) ?? left.find(k => !at(k)) ?? seen[0] ?? null;
+}
+export const didToday = (ids, log, day = today()) => ids.filter(k => log[k] && log[k][3] === day);
+
+/* ---------- 今日任務 ---------- */
+/** 連續幾天有完成至少一項任務；今天還沒做時，先算到昨天 */
+export function streak(days, day = today()) {
+  const has = d => !!days[d] && Object.keys(days[d]).length > 0;
+  let n = 0;
+  for (let d = has(day) ? day : day - 1; has(d); d--) n++;
+  return n;
+}

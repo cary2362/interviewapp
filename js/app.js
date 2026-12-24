@@ -1,18 +1,25 @@
 // 桃勤面試複習：畫面與互動
 import * as St from './store.js';
-import { today as dayNo, next, plan, right, NEW_A_DAY, STEP, dayMc, answerMc, missedMc, MC_A_DAY } from './srs.js';
-import { initMock, redrawMock, matchSvc } from './mock.js';
-import { pick, paint, leave, enter, fresh, pop, shake, flip, fold, collapse, countUp, reduced, smooth, hist, openSheet, closeSheet, ask, toast } from './ui.js';
+import { today as dayNo, next, plan, right, NEW_A_DAY, STEP, dayMc, answerMc, missedMc, MC_A_DAY, streak } from './srs.js';
+import { initMock, redrawMock, matchSvc, testing } from './mock.js';
+import { initInterview, openPractice, words, WPM } from './interview.js';
+import { initDrill, redrawDrill, recordCo, trDone, coDone } from './drill.js';
+import { pick, paint, leave, enter, fresh, pop, shake, flip, fold, collapse, countUp, rollTo, beam, reduced, smooth, hist, openSheet, closeSheet, ask, toast } from './ui.js';
 import { SERVICES, AIR, AIR_NOTE, REG, VOC, CATS, SENT, PA, NATO, NUMS, QS, ASKS, CHECK, MCQ, PARA, SNAP } from './data.js';
 
+const VERSION = '2.0.0';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   company: 'M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M8 7h4M8 11h4M8 15h4M2 21h20',
-  news: 'M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 9h3v10a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4',
   chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
   book: 'M4 4h6a3 3 0 0 1 2 1v15a3 3 0 0 0-2-1H4zM20 4h-6a3 3 0 0 0-2 1v15a3 3 0 0 1 2-1h6z',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  swap: 'M4 8h14l-4-4M20 16H6l4 4',
+  list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6',
+  ok: 'M5.5 12.5l4.2 4.2L18.5 8',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
   speak: 'M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12',
   star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z',
@@ -40,7 +47,7 @@ if ('speechSynthesis' in window) { loadV(); speechSynthesis.onvoiceschanged = lo
 let talkT;
 // btn：正在念的按鈕會亮起來，念完熄掉
 const say = (t, r = rate, btn = null) => {
-  if (!('speechSynthesis' in window)) { toast('此瀏覽器不支援語音朗讀'); return; }
+  if (!('speechSynthesis' in window)) { toast('此瀏覽器不支援語音朗讀', { kind: 'warn' }); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = r;
   const v = voices.find(v => /en[-_]US/i.test(v.lang) && /Google|Samantha|Jenny|Aria|Natural/i.test(v.name)) || voices.find(v => /en[-_]US/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
@@ -55,7 +62,7 @@ const say = (t, r = rate, btn = null) => {
 };
 
 /* ---------- 複習進度（會同步） ---------- */
-let known, weak, srs, chk, ans, mcAns;
+let known, weak, srs, chk, ans, mcAns, days;
 // 以前就標記過的單字也排進複習：不熟的今天就考，記住的分散在接下來五天
 const fillSrs = () => {
   const d = dayNo(); let i = 0, add = false;
@@ -66,7 +73,7 @@ const fillSrs = () => {
 const loadState = () => {
   known = new Set(St.get('known', [])); weak = new Set(St.get('weak', [])); srs = St.get('srs', {});
   fillSrs();
-  chk = new Set(St.get('chk', [])); ans = St.get('ans', {});
+  chk = new Set(St.get('chk', [])); ans = St.get('ans', {}); days = St.get('days', {});
   // 舊版只記選了哪個選項：當時答錯的當作「之前答錯」，會再出現
   mcAns = Object.fromEntries(Object.entries(St.get('mc', {})).filter(([i, v]) => MCQ[i] && v != null).map(([i, v]) => [i, Array.isArray(v) ? v : [v, 0, v === MCQ[i].a ? 0 : 1]]));
 };
@@ -78,6 +85,7 @@ const grade = (e, ok) => {
   srs[e] = next(srs[e], ok);
   known[ok ? 'add' : 'delete'](e); weak[ok ? 'delete' : 'add'](e);
   saveV();
+  if (!todo().all.length) did('w');                       // 今天要複習的都做完了
   return () => {
     if (was[0]) srs[e] = was[0]; else delete srs[e];
     known[was[1] ? 'add' : 'delete'](e); weak[was[2] ? 'add' : 'delete'](e);
@@ -105,7 +113,8 @@ $$('.themebtn').forEach(b => b.addEventListener('click', () => {
 mq.addEventListener?.('change', () => { if (!St.get('theme', null)) applyTheme(); });
 
 /* ---------- 導覽 ---------- */
-const VIEWS = ['home', 'company', 'news', 'interview', 'vocab'];
+const VIEWS = ['home', 'practice', 'vocab', 'interview', 'company'];
+const ALIAS = { news: ['company', 'news'] };          // 公告併進「公司」後，舊的網址和按鈕照樣能用
 let cur = '';            // 目前分頁
 const pos = {};          // 每個分頁捲到哪裡，切回來時接著看
 // 點到的篩選標籤捲到中間，旁邊還有什麼選項才看得到
@@ -120,6 +129,7 @@ const setSeg = (v, s, move) => {
   const old = $('button.on', bar), bs = $$('button', bar), to = $(`[data-pane="${s}"]`, w);
   const dir = move && old ? Math.sign(bs.indexOf(b) - bs.indexOf(old)) : 0;
   pick(bar, b); St.set('seg-' + v, s);
+  if (cur && s === 'news') renderNews();
   if (!dir) {
     $$('[data-pane]', w).forEach(p => { p._leave?.(); p.hidden = p !== to; });
     if (move) window.scrollTo({ top: 0, behavior: smooth() });
@@ -144,10 +154,12 @@ window.addEventListener('resize', moveInk);
 document.fonts?.ready.then(moveInk);
 // seg：同時切到哪一段；at：直接捲到哪個元素；top：從頭看（不接續上次的位置）
 const go = (v, { seg, at, top } = {}) => {
+  if (ALIAS[v]) [v, seg] = ALIAS[v];
   if (!VIEWS.includes(v)) v = 'home';
   const next = $('#v-' + v);
   if (v === cur) {                       // 再點一次目前分頁＝回到頂端
-    if (seg) setSeg(v, seg, true); else window.scrollTo({ top: 0, behavior: smooth() });
+    if (at) { if (seg) setSeg(v, seg); at.scrollIntoView({ block: 'start', behavior: smooth() }); }
+    else if (seg) setSeg(v, seg, true); else window.scrollTo({ top: 0, behavior: smooth() });
     return;
   }
   const prev = cur && $('#v-' + cur), dir = cur ? Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(cur)) : 0;
@@ -158,7 +170,7 @@ const go = (v, { seg, at, top } = {}) => {
   hist(() => { if (location.hash !== '#' + cur) history.replaceState(null, '', '#' + cur); });
   if (seg) setSeg(v, seg);
   if (v === 'home') renderHome(true);
-  if (v === 'news') renderNews();
+  if (newsOn()) renderNews();
   if (at) at.scrollIntoView({ block: 'start' }); else window.scrollTo(0, top || seg ? 0 : pos[v] || 0);
   enter(parts(next), dir);
 };
@@ -171,63 +183,104 @@ $$('.seg[role=tablist]').forEach(sg => {
   setSeg(v, bs.some(b => b.dataset.s === last) ? last : bs[0].dataset.s);
 });
 window.addEventListener('hashchange', () => { if (location.hash.slice(1) !== cur) go(location.hash.slice(1)); });
+// 打開筆試練習的某一項並捲過去；模擬筆試進行中時，其他練習是藏起來的
+const drill = el => {
+  if (testing()) { go('practice', { seg: 'write', top: true }); toast('模擬筆試還沒結束，結束後才能做其他練習', { kind: 'warn' }); return; }
+  el.open = true; el.classList.remove('shut');
+  go('practice', { seg: 'write', at: el });
+};
 document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say, rate, b); });
 
-/* ---------- 帳號同步 ---------- */
+/* ---------- 帳號同步：右上角的小膠囊，點開看細節和登入 ---------- */
+const acctInfo = () => {
+  const s = St.status, err = s.error ? `（${s.error}）` : '';
+  if (s.mode === 'local') return { k: 'off', t: '本機', h: '本機模式', p: '進度只存在這台裝置。' + err };
+  if (!s.ready) return { k: 'pending', t: '連線中', h: '連線中…', p: '正在確認登入狀態。' + err };
+  if (!s.user) return { k: 'in', t: '登入', h: '登入後自動同步', p: '單字進度、題庫回答、準備清單和今日任務，會在手機和電腦之間同步。' + err };
+  const who = s.user.email || s.user.displayName || '';
+  if (!s.online) return { k: 'off', t: '離線', h: '離線中', p: `${who}，連線後會自動上傳。` + err };
+  return s.pending ? { k: 'pending', t: '同步中', h: '同步中…', p: who + err } : { k: 'ok', t: '已同步', h: '已同步到雲端', p: who + err };
+};
+const acctHtml = () => {
+  const i = acctInfo(), s = St.status;
+  return `<h2>${esc(i.h)}</h2><p class="sub">${esc(i.p)}</p>${s.mode === 'cloud' && s.ready ? (s.user ? '<button class="btn s" id="signoutBtn">登出</button>' : '<button class="btn" id="signinBtn">用 Google 登入</button>') : ''}<p class="note" style="margin:16px 0 0">版本 ${VERSION}</p>`;
+};
 function renderAcct() {
-  const s = St.status, si = $('#signinBtn'), so = $('#signoutBtn');
-  let t, sub;
-  si.hidden = so.hidden = true;
-  if (s.mode === 'local') { t = '本機模式'; sub = '進度只存在這台裝置。設定好 Firebase 後，就能登入讓手機和電腦同步。'; }
-  else if (!s.ready) { t = '連線中…'; sub = ''; }
-  else if (!s.user) { t = '登入後自動同步'; sub = '單字進度、題庫回答、準備清單、已讀公告會在手機和電腦之間同步。'; si.hidden = false; }
-  else {
-    t = !s.online ? '離線中' : s.pending ? '同步中…' : '已同步到雲端';
-    sub = (s.user.email || s.user.displayName || '') + (!s.online ? '，連線後自動上傳' : '');
-    so.hidden = false;
-  }
-  if (s.error) sub += `（${s.error}）`;
-  $('#acctT').textContent = t; $('#acctS').textContent = sub;
-  $('#acctIc').classList.toggle('on', !!s.user);
+  const i = acctInfo(), b = $('#acctBtn');
+  b.className = 'sync ' + i.k; b.setAttribute('aria-label', `帳號與同步：${i.h}`);
+  $('#acctT').textContent = i.t;
+  const box = $('#acctBox'); if (box) paint(box, acctHtml());
 }
-$('#signinBtn').addEventListener('click', async () => { try { await St.signIn(); } catch (e) { toast('登入失敗：' + (e.code || e.message)); } });
-$('#signoutBtn').addEventListener('click', async () => {
-  if (!await ask({ title: '要登出嗎？', message: '進度會留在這台裝置，下次登入時再和雲端合併。', ok: '登出', danger: true })) return;
-  await St.signOut(); toast('已登出，進度仍保留在這台裝置');
+$('#acctBtn').addEventListener('click', () => { openSheet('<div id="acctBox"></div>'); renderAcct(); });
+document.addEventListener('click', async e => {
+  if (e.target.closest('#signinBtn')) { try { await St.signIn(); if (St.status.user) closeSheet(); } catch (err) { toast('登入失敗：' + (err.code || err.message), { kind: 'warn' }); } }
+  if (e.target.closest('#signoutBtn')) {
+    if (!await ask({ title: '要登出嗎？', message: '進度會留在這台裝置，下次登入時再和雲端合併。', ok: '登出', danger: true })) return;
+    closeSheet(); await St.signOut(); toast('已登出，進度仍保留在這台裝置');
+  }
 });
 
+/* ---------- 今日任務 ---------- */
+// did() 記下「今天做過」，之後重新作答或多學幾個字，也不會變回沒完成
+const dayQ = () => QS[dayNo() % QS.length];              // 今天開口答的那一題，手機和電腦看到的是同一題
+const TASKS = [
+  { k: 'w', i: 'book', t: '複習單字', live: () => !todo().all.length, s: () => { const r = todo(); return r.all.length ? `到期 ${r.due.length} 個，新單字 ${r.fresh.length} 個` : `明天有 ${r.tomorrow} 個要複習`; }, go: () => { go('vocab', { seg: 'words', top: true }); if (todo().all.length) startReview(); } },
+  { k: 'mc', i: 'list', t: '英文選擇題', live: () => mcScore().n === MC_A_DAY, s: () => { const { n, sc } = mcScore(); return n === MC_A_DAY ? `答對 ${sc} / ${MC_A_DAY}` : n ? `已作答 ${n} / ${MC_A_DAY}` : `今天的 ${MC_A_DAY} 題`; }, go: () => drill($('#a-mc')) },
+  { k: 'tr', i: 'swap', t: '中英互翻', live: () => trDone() === 2, s: () => (trDone() === 1 ? '還差一句' : '中翻英、英翻中各一句'), go: () => drill($('#a-tr')) },
+  { k: 'co', i: 'edit', t: '公司題默寫', live: coDone, s: () => '一題，自動對答案', go: () => drill($('#a-co')) },
+  { k: 'sp', i: 'mic', t: '開口答一題', live: () => false, s: () => dayQ().q, go: () => openPractice(dayQ().id) },
+];
+const isDone = t => !!days[dayNo()]?.[t.k] || t.live();
+const doneN = () => TASKS.filter(isDone).length;
+let shown = 0, cheer = false;                             // 大卡上目前的數字、下次回到總覽要不要繞一圈光
+function did(k, msg = '') {
+  const d = dayNo();
+  if (!days[d]?.[k]) {
+    days[d] = { ...days[d], [k]: 1 }; St.set('days', days);
+    const n = doneN(); cheer = true;
+    toast(n === TASKS.length ? '今天的任務全部完成了！' : `${msg || `「${TASKS.find(t => t.k === k).t}」完成`}，今天 ${n} / ${TASKS.length}`);
+  }
+  refresh();
+}
+// 進度變動後，更新練習頁的標題和總覽
+function refresh() {
+  $('#trScore').innerHTML = trDone() === 2 ? '<b class="ok">✓ 完成</b>' : `${trDone()} / 2`;
+  $('#coScore').innerHTML = coDone() ? '<b class="ok">✓ 完成</b>' : '今天 1 題';
+  if (cur === 'home') renderHome();
+}
+
 /* ---------- 總覽 ---------- */
-const ring = (v, max, col, label) => {
-  const p = max ? Math.min(1, v / max) : 0, C = 194.8;
-  return `<div><div class="ring" data-p="${Math.round(p * 100)}" data-l="${(p * C).toFixed(1)} ${C}"><svg viewBox="0 0 74 74" width="74" height="74"><circle cx="37" cy="37" r="31" fill="none" style="stroke:var(--fill)" stroke-width="7"/><circle cx="37" cy="37" r="31" fill="none" style="stroke:${col}" stroke-width="7" stroke-linecap="${p ? 'round' : 'butt'}" stroke-dasharray="${(p * C).toFixed(1)} ${C}"/></svg><b>${Math.round(p * 100)}%</b></div>${label}</div>`;
-};
-let hqi = dayNo() % QS.length;
-// play：進入總覽時，圓環和數字才從 0 跑起來
+// play：進入總覽時，數字才從舊的滾到新的
 function renderHome(play) {
-  const done = QS.filter(q => (ans[q.id] || '').trim()).length;
-  paint($('#rings'), ring(known.size, VOC.length, 'var(--blue)', `單字記住 ${known.size}/${VOC.length}`)
-    + ring(done, QS.length, 'var(--orange)', `題庫寫好 ${done}/${QS.length}`)
-    + ring(chk.size, CHECK.length, 'var(--green)', `準備清單 ${chk.size}/${CHECK.length}`));
-  if (play && !reduced()) $$('#rings .ring').forEach(r => {
-    if (!+r.dataset.p) return;
-    $('circle:last-child', r).animate([{ strokeDasharray: '0 194.8' }, { strokeDasharray: r.dataset.l }], { duration: 800, easing: 'cubic-bezier(.32, .72, 0, 1)' });
-    countUp($('b', r), +r.dataset.p, '%');
-  });
-  const rv = todo();
-  paint($('#rvHome'), rv.all.length ? `<div><b>今天要複習 ${rv.all.length} 個單字</b><div class="sub small">到期 ${rv.due.length} 個，新單字 ${rv.fresh.length} 個</div></div><button class="btn" data-rv>開始</button>`
-    : `<div><b class="ok">✓ 今天的單字複習完了</b><div class="sub small">明天有 ${rv.tomorrow} 個要複習</div></div>`);
-  const q = QS[hqi]; $('#hq').textContent = q.q; $('#hqw').textContent = '考官想知道：' + q.w;
-  const n = dayNo(), ws = []; for (let i = 0; i < 6; i++) ws.push(VOC[(n * 6 + i * 29) % VOC.length]);
-  paint($('#hw'), ws.map(w => `<button data-say="${esc(w.e.split(' / ')[0])}"><b>${esc(w.z)}</b><small>${esc(w.e)}</small></button>`).join(''));
+  const n = doneN(), pct = Math.round(n / TASKS.length * 100), run = streak(days);
+  if (play || n !== shown) rollTo($('#tdN'), n, play && !cheer ? 0 : shown);
+  shown = n;
+  $('#fly').style.setProperty('--p', pct); $('#fly').setAttribute('aria-label', `今天完成 ${pct}%`);
+  $('#tdP').textContent = pct + '%';
+  paint($('#tdC'), `<span>${run ? `連續 ${run} 天` : '今天開始累積天數'}</span><span>單字記住 ${known.size} 個</span>`);
+  if (cheer) { cheer = false; beam($('#hero')); }
+  paint($('#tasks'), TASKS.map(t => { const ok = isDone(t); return `<button class="tk ${ok ? 'ok' : ''}" data-tk="${t.k}"><span class="tki">${ic(ok ? 'ok' : t.i)}</span><span class="tkt"><b>${t.t}</b><small>${esc(t.s())}</small></span><span class="tkg">${ok ? '再練習' : '開始'}</span></button>`; }).join(''));
+  const wrote = QS.filter(q => (ans[q.id] || '').trim()).length, exams = Object.values(St.get('exams', {}));
+  const cell = (k, l, v, max, sub) => `<button class="g qd" data-qd="${k}"><span>${l}</span><b>${v}${max ? `<small> / ${max}</small>` : ''}</b>${sub ? `<em>${sub}</em>` : `<s><i style="width:${v / max * 100}%"></i></s>`}</button>`;
+  paint($('#quad'), cell('vocab', '單字記住', known.size, VOC.length) + cell('bank', '題庫寫好', wrote, QS.length)
+    + cell('mock', '模擬筆試最高分', exams.length ? Math.max(...exams.map(x => x.s)) : '–', 0, exams.length ? `考過 ${exams.length} 次` : '還沒考過') + cell('list', '準備清單', chk.size, CHECK.length));
   paint($('#hn'), newsItems().slice(0, 3).map(newsRow).join(''));
 }
-$('#hqNext').addEventListener('click', () => { hqi = (hqi + 1 + Math.floor(Math.random() * (QS.length - 1))) % QS.length; renderHome(); enter([$('#hq'), $('#hqw')], 1); });
-$('#hqGo').addEventListener('click', () => {
-  const el = $(`details[data-id="${QS[hqi].id}"]`);
-  el.open = true; el.classList.remove('hit');
+$('#tasks').addEventListener('click', e => { const b = e.target.closest('[data-tk]'); if (b) TASKS.find(t => t.k === b.dataset.tk).go(); });
+$('#quad').addEventListener('click', e => {
+  const k = e.target.closest('[data-qd]')?.dataset.qd;
+  if (k === 'vocab') go('vocab', { seg: 'words', top: true });
+  if (k === 'bank') go('interview', { seg: 'bank', top: true });
+  if (k === 'mock') go('practice', { seg: 'write', top: true });
+  if (k === 'list') go('interview', { seg: 'flow', at: $('#checklist').closest('.g') });
+});
+// 打開題庫裡的某一題，並亮一下
+const openQ = id => {
+  const el = $(`details[data-id="${id}"]`);
+  el.open = true; el.classList.remove('hit', 'shut');
   go('interview', { seg: 'bank', at: el });
   el.classList.add('hit');
-});
+};
 $('#qList').addEventListener('animationend', e => { if (e.animationName === 'hit') e.target.classList.remove('hit'); });
 
 /* ---------- 公司：理念 ---------- */
@@ -246,7 +299,7 @@ $('#svcGrid').innerHTML = SERVICES.map((s, i) => `<button class="${s.me ? 'me' :
 $('#svcGrid').addEventListener('click', e => {
   const b = e.target.closest('[data-svc]'); if (!b) return;
   const s = SERVICES[+b.dataset.svc];
-  openSheet(`<h2>${s.n}</h2><p class="en">${esc(s.e)}</p><p>${esc(s.d)}</p><h3>主要服務項目</h3><ul>${s.it.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p style="margin-top:14px"><a class="btn s" href="https://www.tias.com.tw/services/${s.u}" target="_blank" rel="noopener">${ic('ext')}官網原文</a></p>`);
+  openSheet(`<div class="svch ${s.me ? 'me' : ''}">${ic(s.i)}<h2>${s.n}</h2><small>${esc(s.e)}</small>${s.me ? '<span class="tag o">應徵單位</span>' : ''}</div><p>${esc(s.d)}</p><h3>主要服務項目</h3><ul>${s.it.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p style="margin-top:14px"><a class="btn s" href="https://www.tias.com.tw/services/${s.u}" target="_blank" rel="noopener">${ic('ext')}官網原文</a></p>`, null, b);
 });
 $('#drillBtn').addEventListener('click', () => {
   openSheet(`<h2>默寫九大服務</h2><p class="sub">不用照順序，寫出越多越好（筆試至少要能寫 5 項）。</p><div id="drill">${SERVICES.map((_, i) => `<input type="text" aria-label="第 ${i + 1} 項" placeholder="第 ${i + 1} 項" style="margin-bottom:8px">`).join('')}</div><button class="btn" id="drillChk">對答案</button><div id="drillRes" style="margin-top:14px"></div>`);
@@ -258,6 +311,7 @@ $('#drillBtn').addEventListener('click', () => {
       if (inp.className === 'bad') shake(inp);
     });
     $('#drillRes').innerHTML = `<p class="quote">${hit.size} / 9</p><ul class="list">${SERVICES.map((s, i) => `<li class="${hit.has(i) ? 'ok' : 'no'}">${hit.has(i) ? '✓' : '✗'} ${s.n}</li>`).join('')}</ul>`;
+    recordCo('svc', hit.size >= 5); redrawDrill();
     fresh($('#drillRes')); $('#drillRes').scrollIntoView({ block: 'nearest', behavior: smooth() });
   });
 });
@@ -271,7 +325,10 @@ const renderAir = () => {
   const L = AIR.filter(a => (aF === '全部' || (aF === '貨運' ? a.t === 'c' : aF === '重點' ? AIR_NOTE[a.z] : REG(a.c) === aF)) && (!q || (a.z + a.e + a.code).toLowerCase().includes(q)));
   $$('#aChips .chip').forEach(c => c.classList.toggle('on', c.dataset.a === aF));
   $('#aCount').textContent = `${L.length} 家${aF === '全部' && !q ? '合作航空' : ''}`;
-  paint($('#aList'), L.map(a => `<div class="al"><div class="code ${a.t === 'c' ? 'c' : ''}">${esc(a.code || '—')}</div><div><b>${esc(a.z)}</b> <span class="tag">${esc(a.c)}</span>${a.t === 'c' ? ' <span class="tag o">貨運</span>' : a.t === 'b' ? ' <span class="tag">商務航空</span>' : ''}<div class="e">${esc(a.e)}</div>${AIR_NOTE[a.z] ? `<div class="nt">${esc(AIR_NOTE[a.z])}</div>` : ''}</div></div>`).join('') || '<p class="sub">找不到符合的航空公司</p>');
+  const row = a => `<div class="al"><div class="code ${a.t === 'c' ? 'c' : ''}">${esc(a.code || '—')}</div><div><b>${esc(a.z)}</b> <span class="tag">${esc(a.c)}</span>${a.t === 'c' ? ' <span class="tag o">貨運</span>' : a.t === 'b' ? ' <span class="tag">商務航空</span>' : ''}<div class="e">${esc(a.e)}</div>${AIR_NOTE[a.z] ? `<div class="nt">${esc(AIR_NOTE[a.z])}</div>` : ''}</div></div>`;
+  // 看全部時依地區收合；有搜尋或篩選就直接列出來
+  const all = aF === '全部' && !q, group = r => { const G = L.filter(a => REG(a.c) === r); return G.length ? `<details class="q cat"><summary><span>${r}</span><span class="sub small">${G.length} 家</span></summary>${G.map(row).join('')}</details>` : ''; };
+  paint($('#aList'), all ? [...new Set([...ACH, ...L.map(a => REG(a.c))])].map(group).join('') : L.map(row).join('') || '<p class="sub">找不到符合的航空公司</p>');
 };
 $('#aChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { aF = b.dataset.a; renderAir(); center(b); fresh($('#aList')); } });
 $('#aq').addEventListener('input', renderAir);
@@ -295,7 +352,8 @@ const newsItems = () => (news && news.items && news.items.length ? news.items : 
 const isNew = n => !St.get('seen', []).includes(n.id);
 const markSeen = ids => St.set('seen', [...new Set([...St.get('seen', []), ...ids])]);
 const newsRow = n => { const tg = TAGS[tagOf(n.t)]; return `<button class="nw" data-nid="${esc(n.id)}"><div class="row" style="gap:8px"><span class="sub small">${esc(n.d)}</span><span class="tag ${tg[1]}">${tg[0]}</span>${isNew(n) ? '<span class="new">NEW</span>' : ''}</div><div class="t">${esc(n.t)}</div></button>`; };
-const updDot = () => { const c = newsItems().filter(isNew).length; $('#newsDot').textContent = c ? String(c) : ''; };
+const updDot = () => { const c = newsItems().filter(isNew).length; $$('[data-dot]').forEach(x => { x.textContent = c ? String(c) : ''; }); };
+const newsOn = () => cur === 'company' && !$('#v-company [data-pane=news]').hidden;      // 正在看公告
 const fmt = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 async function getText(url, ms = 15000) {
   const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
@@ -323,7 +381,7 @@ async function fetchNews(manual) {
     news = { items, at: Date.now() }; St.set('news', news); nState = 'ok';
     const add = items.filter(n => !before.has(n.id) && isNew(n)).length;
     if (manual) toast(add ? `有 ${add} 則新公告` : '已是最新'); else if (add) toast(`官網有 ${add} 則新公告`);
-  } else { nState = 'fail'; if (manual) toast('暫時連不上，顯示上次的資料'); }
+  } else { nState = 'fail'; if (manual) toast('暫時連不上，顯示上次的資料', { kind: 'warn' }); }
   renderNews();
   if (cur === 'home') renderHome();
 }
@@ -351,7 +409,7 @@ $('#nsChips').addEventListener('click', e => { const b = e.target.closest('[data
 $('#nsRefresh').addEventListener('click', () => fetchNews(true));
 $('#nsReadAll').addEventListener('click', () => {
   const before = St.get('seen', []);
-  if (!newsItems().some(isNew)) { toast('沒有未讀的公告'); return; }
+  if (!newsItems().some(isNew)) { toast('沒有未讀的公告', { kind: 'warn' }); return; }
   markSeen(newsItems().map(n => n.id)); renderNews();
   toast('已全部標為已讀', { action: '復原', onAction: () => { St.set('seen', before); renderNews(); } });
 });
@@ -369,7 +427,7 @@ document.addEventListener('click', async e => {
   markSeen([n.id]); updDot();
   const tg = TAGS[tagOf(n.t)];
   openSheet(`<div class="row"><span class="sub small">${esc(n.d)}</span><span class="tag ${tg[1]}">${tg[0]}</span></div><h2 style="margin-top:8px">${esc(n.t)}</h2><div class="article" id="art" data-id="${esc(n.id)}"><div aria-label="讀取內文中">${'<div class="sk"></div>'.repeat(6)}</div></div><p style="margin-top:14px"><a class="btn" href="${url}" target="_blank" rel="noopener">${ic('ext')}在官網閱讀</a></p>`,
-    () => { if (cur === 'news') renderNews(); if (cur === 'home') renderHome(); });
+    () => { if (newsOn()) renderNews(); if (cur === 'home') renderHome(); });
   const show = html => { const box = $('#art'); if (box?.dataset.id === n.id) { box.innerHTML = html; fresh(box); } };      // 已經改看另一則就不要蓋掉
   try {
     const ps = artCache[n.id] || (artCache[n.id] = extract(await getText('https://r.jina.ai/' + url, 20000)));
@@ -403,17 +461,7 @@ $('#qList').addEventListener('input', e => {
   }, 400);
 });
 $('#askList').innerHTML = ASKS.map(a => `<li>${esc(a)}</li>`).join('');
-let pT = null;
-$('#practiceBtn').addEventListener('click', function run() {
-  const q = QS[Math.floor(Math.random() * QS.length)]; let left = 60; clearInterval(pT);
-  openSheet(`<span class="tag o">抽題練習</span><p class="quote" style="margin-top:10px">${esc(q.q)}</p><div class="timer" id="pt">60</div><p class="sub small" style="text-align:center">秒，直接開口回答</p><details style="margin:12px 0"><summary class="sub" style="cursor:pointer">看提示</summary><p style="margin-top:8px"><b>考官想確認：</b>${esc(q.w)}</p><p><b>回答方向：</b>${esc(q.a)}</p>${(ans[q.id] || '').trim() ? `<p><b>我的回答：</b>${esc(ans[q.id])}</p>` : ''}</details><div class="row"><button class="btn" id="pNext">下一題</button><button class="btn s" id="pStop">結束</button></div>`, () => clearInterval(pT));
-  pT = setInterval(() => {
-    left--; const el = $('#pt'); if (!el) { clearInterval(pT); return; }
-    el.textContent = left > 0 ? left : '時間到';
-    if (left <= 0) { clearInterval(pT); el.style.color = 'var(--orange)'; }
-  }, 1000);
-  $('#pNext').addEventListener('click', run); $('#pStop').addEventListener('click', closeSheet);
-});
+$('#practiceBtn').addEventListener('click', () => openPractice());
 
 /* ---------- 面試：筆試練習 ---------- */
 // 每天換 5 題，之前答錯的另外列在下面。每題各自一塊，作答時只更新那一題
@@ -431,8 +479,8 @@ const renderMC = () => {
     [['#mcq', now], ['#mcOld', old.show]].forEach(([s, L]) => { $(s).innerHTML = L.map(i => `<div class="mc" id="mc-${i}"></div>`).join(''); });
   }
   [now, old.show].forEach(L => L.forEach((i, k) => paint($('#mc-' + i), mcHtml(i, k + 1))));
-  $('#mcScore').textContent = n ? `答對 ${sc} / ${MC_A_DAY}` : '';
-  $('#mcOldCard').hidden = !old.show.length;
+  $('#mcScore').innerHTML = n === MC_A_DAY ? `<b class="ok">✓ 答對 ${sc} / ${MC_A_DAY}</b>` : `${n} / ${MC_A_DAY}`;
+  $('#mcOldCard').hidden = !old.show.length; $('#mcOldN').textContent = `${old.show.length} 題`;
   $('#mcRest').textContent = '答對就會從這裡移除，答錯的隔天再考一次。' + (old.rest ? `後面還有 ${old.rest} 題，會陸續出現。` : '');
 };
 $('#examRest').addEventListener('click', e => {
@@ -442,15 +490,15 @@ $('#examRest').addEventListener('click', e => {
   fresh($(`#mc-${i} p`));
   if (!ok) shake($(`#mc-${i} [data-o="${j}"]`));
   const { n, sc } = mcScore();
-  if (n === MC_A_DAY && dayMc(MCQ.length).includes(i)) toast(`今天的 ${MC_A_DAY} 題完成了，答對 ${sc} 題`);
+  if (n === MC_A_DAY && dayMc(MCQ.length).includes(i)) did('mc', `選擇題答對 ${sc} 題`);
 });
 $('#mcReset').addEventListener('click', () => {
-  if (!mcScore().n) { toast('今天的題目還沒有作答'); return; }
+  if (!mcScore().n) { toast('今天的題目還沒有作答', { kind: 'warn' }); return; }
   const old = { ...mcAns };
   dayMc(MCQ.length).forEach(i => { if (mcAns[i]) mcAns[i] = [-1, dayNo(), mcAns[i][2]]; });
   St.set('mc', mcAns); renderMC();
   $('#mcq').closest('.g').scrollIntoView({ block: 'start', behavior: smooth() });
-  toast('已清空今天的作答', { action: '復原', onAction: () => { mcAns = old; St.set('mc', old); renderMC(); } });
+  toast('已清空今天的作答', { kind: 'del', action: '復原', onAction: () => { mcAns = old; St.set('mc', old); renderMC(); } });
 });
 renderMC();
 $('#para').innerHTML = PARA.map(p => `<div style="margin-bottom:14px"><p class="ann" style="margin-top:0">${esc(p.en)}</p><details><summary class="sub" style="cursor:pointer">參考翻譯</summary><p style="margin-top:8px">${esc(p.zh)}</p></details></div>`).join('');
@@ -469,6 +517,11 @@ const first = e => e.split(' / ')[0];
 $('#vChips').innerHTML = VCH.map(c => `<button class="chip" data-vf="${c}">${c}</button>`).join('');
 const say1 = (v, id = '') => `<button class="ib" ${id} data-say="${esc(first(v.e))}" aria-label="發音">${ic('speak')}</button>`;
 const vRow = v => `<div class="vw"><div><b>${esc(v.z)}${v.h ? ' <span class="tag o">考過</span>' : ''}${known.has(v.e) ? ' <span class="tag gr">記住</span>' : ''}</b><span>${esc(v.e)}</span></div>${say1(v)}<button class="ib ${weak.has(v.e) ? 'on' : ''}" data-weak="${esc(v.e)}" aria-label="標記不熟" aria-pressed="${weak.has(v.e)}">${ic('star')}</button></div>`;
+// 看全部時依分類收合，標題顯示記住幾個；記得哪幾類是打開的，重畫時才不會收起來
+const openCat = new Set();
+const catN = L => { const n = L.filter(v => known.has(v.e)).length; return `<span class="sub small">記住 ${n} / ${L.length}</span><s><i style="width:${n / L.length * 100}%"></i></s>`; };
+const catHtml = (c, L) => `<details class="q cat" data-cat="${c}" ${openCat.has(c) ? 'open' : ''}><summary><span>${c}</span><span class="catn">${catN(L)}</span></summary>${L.map(vRow).join('')}</details>`;
+$('#vBody').addEventListener('toggle', e => { const d = e.target, c = d.dataset?.cat; if (c) openCat[(d._fold ? d._show : d.open) ? 'add' : 'delete'](c); }, true);
 const vTop = () => {
   const rv = todo();
   $$('#vChips .chip').forEach(b => { const c = b.dataset.vf; b.classList.toggle('on', c === vF); b.textContent = c === '不熟' ? `不熟 ${weak.size}` : c === TODAY ? `${TODAY} ${rv.all.length}` : c; });
@@ -496,7 +549,10 @@ document.addEventListener('click', e => {
 function renderV(dir = 0) {
   vTop();
   const L = vList(), box = $('#vBody');
-  if (vM === 'list') box.innerHTML = `<div class="g"><div class="row" style="margin-bottom:4px"><b>${L.length} 個單字</b><span class="sp"></span><span class="sub small">☆ 標記不熟</span></div>${L.map(vRow).join('') || noWord()}</div>`;
+  if (vM === 'list') {
+    const all = vF === '全部' && !$('#vq').value.trim();
+    box.innerHTML = `<div class="g"><div class="row" style="margin-bottom:4px"><b>${L.length} 個單字</b><span class="sp"></span><span class="sub small">☆ 標記不熟</span></div>${all ? CATS.map(c => catHtml(c, L.filter(v => v.c === c))).join('') : L.map(vRow).join('') || noWord()}</div>`;
+  }
   else if (vM === 'card') renderCard(L, box, dir);
   else renderQuiz(L, box, dir);
 }
@@ -592,7 +648,7 @@ async function toggleWeak(b) {
   setWeak(k, on); vTop();
   b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); pop(b.firstElementChild);
   if (on || vF !== '不熟') return;
-  toast('已移出「不熟」', { action: '復原', onAction: () => { setWeak(k, true); if (vM !== 'quiz') renderV(); } });
+  toast('已移出「不熟」', { kind: 'del', action: '復原', onAction: () => { setWeak(k, true); if (vM !== 'quiz') renderV(); } });
   await collapse(b.closest('.vw'));
   if (vM === 'list') renderV();
 }
@@ -612,22 +668,25 @@ $('#vMode').addEventListener('click', e => { const b = e.target.closest('[data-m
 $('#vq').addEventListener('input', () => { vi = 0; quiz = null; $('#vBody').innerHTML = ''; renderV(); });
 renderV();
 initMock({ grade, shuffle, isWeak: e => weak.has(e), refresh: () => { if (vM !== 'quiz') renderV(); else vTop(); } });
+initInterview({ shuffle, ans: () => ans, write: openQ, did: () => did('sp') });
+initDrill({ ic, toast, did, refresh });
+refresh();
 // 隔天再打開時，更新今天要複習的數量
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { vTop(); renderMC(); if (cur === 'home') renderHome(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { vTop(); renderMC(); redrawDrill(); refresh(); } });
 
 $('#sentList').innerHTML = SENT.map(([z, e, h], i) => `<details class="q"><summary><span class="qn">${i + 1}</span><span>${esc(z)}${h ? ' <span class="tag o">考過</span>' : ''}</span></summary><div class="qb"><p style="color:var(--blue);font-weight:600">${esc(e)}</p><button class="btn s" data-say="${esc(e)}">${ic('speak')}聽一次</button></div></details>`).join('');
 $('#sentAll').addEventListener('click', () => { const ds = $$('#sentList details'), open = !ds.every(d => d.open); ds.forEach(d => { if (d.open !== open) fold(d, open); }); $('#sentAll').textContent = open ? '全部收合' : '全部展開'; });
 
 pick($('#rate'), $$('#rate button').find(b => +b.dataset.r === rate) || $('#rate [data-r="1"]'));
 $('#rate').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; rate = +b.dataset.r; St.set('rate', rate); pick($('#rate'), b); });
-$('#paList').innerHTML = PA.map((p, i) => `<div class="g"><div class="row"><span class="tag b">${esc(p.t)}</span><span class="sp"></span><span class="sub small">${p.en.split(/\s+/).length} 字</span></div><p class="ann">${esc(p.en)}</p><div class="row"><button class="btn s" data-say="${esc(p.en)}">${ic('speak')}聽示範</button><button class="btn" data-rd="${i}">計時朗讀</button><b class="sub" id="rd${i}"></b></div></div>`).join('');
+$('#paList').innerHTML = PA.map((p, i) => `<details class="q"><summary><span class="qn">${i + 1}</span><span>${esc(p.t)}</span><span class="sub small">${words(i)} 字</span></summary><p class="ann">${esc(p.en)}</p><div class="row" style="padding-bottom:14px"><button class="btn s" data-say="${esc(p.en)}">${ic('speak')}聽示範</button><button class="btn" data-rd="${i}">計時朗讀</button><b class="sub" id="rd${i}"></b></div></details>`).join('');
 let rdT = null, rdI = -1, rd0 = 0;
 $('#paList').addEventListener('click', e => {
   const b = e.target.closest('[data-rd]'); if (!b) return; const i = +b.dataset.rd;
   if (rdI === i) {
     clearInterval(rdT);
-    const s = (Date.now() - rd0) / 1000, w = PA[i].en.split(/\s+/).length, wpm = Math.round(w / (s / 60));
-    $('#rd' + i).innerHTML = `${s.toFixed(1)} 秒 · 每分鐘 <span class="${wpm >= 130 ? 'ok' : 'no'}">${wpm}</span> 字${wpm >= 130 ? '，語速很好' : '，可以再快一點'}`;
+    const s = (Date.now() - rd0) / 1000, wpm = Math.round(words(i) / (s / 60));
+    $('#rd' + i).innerHTML = `${s.toFixed(1)} 秒 · 每分鐘 <span class="${wpm >= WPM ? 'ok' : 'no'}">${wpm}</span> 字${wpm >= WPM ? '，語速很好' : '，可以再快一點'}`;
     b.textContent = '計時朗讀'; rdI = -1; return;
   }
   if (rdI > -1) { clearInterval(rdT); const ob = $(`[data-rd="${rdI}"]`); if (ob) ob.textContent = '計時朗讀'; $('#rd' + rdI).textContent = ''; }
@@ -655,8 +714,9 @@ St.subscribe(keys => {
   if (data.includes('chk')) renderChecklist();
   if (data.includes('ans')) syncAnswers();
   if (data.includes('mc')) renderMC();
-  if (data.includes('seen')) { updDot(); if (cur === 'news') renderNews(); }
-  if (cur === 'home') renderHome();
+  if (data.includes('seen')) { updDot(); if (newsOn()) renderNews(); }
+  if (data.includes('tr') || data.includes('co')) redrawDrill();
+  refresh();
 });
 
 /* ---------- 啟動 ---------- */

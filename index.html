@@ -21,7 +21,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=1.5.0">
+<link rel="stylesheet" href="css/app.css?v=2.0.0">
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
@@ -29,40 +29,23 @@
 
 <!-- ============ 總覽 ============ -->
 <section class="view" id="v-home">
-  <header class="top"><div><h1>面試複習</h1></div><button class="round themebtn" aria-label="切換深淺色"><svg class="ic" viewBox="0 0 24 24"></svg></button></header>
-  <div class="g hero">
-    <svg viewBox="0 0 360 140" role="img" aria-label="飛機在夕陽下起飛的插畫">
-      <defs>
-        <linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient>
-        <radialGradient id="sn"><stop offset="0" class="n1"/><stop offset="1" class="n2"/></radialGradient>
-      </defs>
-      <rect width="360" height="140" fill="url(#sk)"/>
-      <circle cx="272" cy="98" r="44" fill="url(#sn)"/>
-      <path class="hill" d="M0 110 Q90 92 180 106 T360 100 V140 H0z"/>
-      <rect class="rw" x="0" y="116" width="360" height="24"/>
-      <path class="rwl" d="M8 128h26M58 128h26M108 128h26M158 128h26M208 128h26M258 128h26M308 128h26"/>
-      <g transform="translate(64 44) rotate(-13) scale(1.3)">
-        <path class="pl" d="M6 24c0-4 6-6 16-6h70c8 0 15 2 21 5 2 1 2 3 0 4-6 3-13 4-21 4H22C12 31 6 28 6 24z"/>
-        <path class="tail" d="M10 19 4 3h9l15 15z"/>
-        <path class="pl2" d="M8 25 1 30h11l9-4z"/>
-        <path class="pl2" d="M52 26 38 42h10l26-15z"/>
-        <ellipse class="eng" cx="57" cy="32" rx="8" ry="3.4"/>
-        <path class="win" d="M30 22.5h52" stroke-dasharray="2.2 3"/>
-      </g>
-    </svg>
-    <div class="in acct">
-      <span class="acct-ic" id="acctIc"><svg class="ic" viewBox="0 0 24 24" data-i="cloud"></svg></span>
-      <div><div class="sub small">桃園航勤 · 運務員面試</div><b id="acctT">讀取中…</b><div class="sub small" id="acctS"></div></div>
-      <button class="btn" id="signinBtn" hidden>Google 登入</button>
-      <button class="btn s" id="signoutBtn" hidden>登出</button>
+  <header class="top"><div><small>桃園航勤 · 運務員</small><h1>面試複習</h1></div><button class="sync" id="acctBtn" aria-haspopup="dialog"><i></i><span id="acctT">讀取中</span></button><button class="round themebtn" aria-label="切換深淺色"><svg class="ic" viewBox="0 0 24 24"></svg></button></header>
+
+  <div class="hero" id="hero">
+    <div class="ht"><div class="k">今天的準備</div><div class="hn"><b id="tdN">0</b><span>/ 5 項完成</span></div></div>
+    <div class="fly" id="fly" role="img">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38"/><circle class="v" cx="50" cy="50" r="38" pathLength="100" transform="rotate(-90 50 50)"/><g class="jet"><path transform="translate(50 12) rotate(90) scale(.92) translate(-11.5 -13)" d="M21 15l-8-3V6.5a1.5 1.5 0 0 0-3 0V12l-8 3v2l8-1.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-3.5l8 1.5z"/></g></svg>
+      <b id="tdP"></b>
     </div>
+    <div class="hc" id="tdC"></div>
   </div>
 
   <div class="g">
-    <h2>複習進度</h2>
-    <div class="rings" id="rings"></div>
-    <div class="act" id="rvHome"></div>
+    <h2>今日任務</h2>
+    <div id="tasks"></div>
   </div>
+
+  <div class="quad" id="quad"></div>
 
   <div class="g">
     <div class="row"><h2 style="margin:0">必背：TIAS 四大原則</h2><span class="sp"></span><span class="tag o">筆試可能默寫</span></div>
@@ -75,243 +58,97 @@
     </div>
   </div>
 
-  <div class="grid">
-    <div class="g">
-      <div class="row"><h2 style="margin:0">今日抽一題</h2><span class="sp"></span><button class="btn s" id="hqNext">換一題</button></div>
-      <p class="quote" id="hq" style="margin:12px 0 6px"></p>
-      <p class="sub small" id="hqw"></p>
-      <button class="btn" id="hqGo">去寫我的回答</button>
-    </div>
-    <div class="g">
-      <div class="row"><h2 style="margin:0">今日 6 個單字</h2><span class="sp"></span><button class="btn s" data-go="vocab">單字卡</button></div>
-      <p class="sub small" style="margin:6px 0 10px">點一下聽發音</p>
-      <div class="wd" id="hw"></div>
-    </div>
-  </div>
-
   <div class="g">
     <div class="row"><h2 style="margin:0">官網最新消息</h2><span class="sp"></span><button class="btn s" data-go="news">全部</button></div>
     <div id="hn" style="margin-top:6px"></div>
   </div>
 </section>
 
-<!-- ============ 公司 ============ -->
-<section class="view" id="v-company">
-  <header class="top"><div><small>Taoyuan International Airport Services</small><h1>認識桃勤</h1></div><button class="round themebtn" aria-label="切換深淺色"><svg class="ic" viewBox="0 0 24 24"></svg></button></header>
-  <div class="seg" role="tablist"><button data-s="info">概況</button><button data-s="idea">理念</button><button data-s="svc">九大服務</button><button data-s="air">合作航空</button></div>
+<!-- ============ 練習 ============ -->
+<section class="view" id="v-practice">
+  <header class="top"><div><small>照面試者回報的題型和順序</small><h1>練習</h1></div><button class="round themebtn" aria-label="切換深淺色"><svg class="ic" viewBox="0 0 24 24"></svg></button></header>
+  <div class="seg" role="tablist"><button data-s="write">筆試</button><button data-s="speak">口說</button></div>
 
-  <div data-pane="info">
-    <div class="g">
-      <h2>一眼看懂桃勤</h2>
-      <div class="stats s3">
-        <div class="stat"><b>1979</b><span>隨桃園機場啟用正式營運</span></div>
-        <div class="stat"><b>近 200 萬</b><span>累計服務航機架次</span></div>
-        <div class="stat"><b>約 80%</b><span>桃園機場定期航空客戶市占</span></div>
-        <div class="stat"><b>71+</b><span>合作航空公司</span></div>
-        <div class="stat"><b>18</b><span>服務遍及的國家與地區</span></div>
-        <div class="stat"><b>3,646</b><span>地勤裝備（動力 802、非動力 2,844）</span></div>
+  <div data-pane="write">
+    <div id="mock"></div>
+    <div id="examRest">
+    <details class="g acc" id="a-mc"><summary><h2>今日英文選擇題</h2><span class="sub small" id="mcScore"></span></summary><div class="accb">
+      <p class="note" style="margin-left:0">題庫共 100 題，每天自動換 5 題，20 天輪完一遍。自編練習題，題型比照面試者描述。</p>
+      <div id="mcq"></div>
+      <button class="btn s" id="mcReset" style="margin-top:8px">重新作答</button>
+    </div></details>
+    <details class="g acc" id="a-tr"><summary><h2>每日中英互翻</h2><span class="sub small" id="trScore"></span></summary><div class="accb"><div id="trBox"></div></div></details>
+    <details class="g acc" id="a-co"><summary><h2>公司題默寫</h2><span class="sub small" id="coScore"></span></summary><div class="accb"><div id="coBox"></div></div></details>
+    <details class="g acc" id="mcOldCard" hidden><summary><h2>之前答錯的選擇題</h2><span class="sub small" id="mcOldN"></span></summary><div class="accb">
+      <p class="note" style="margin-left:0" id="mcRest"></p>
+      <div id="mcOld"></div>
+    </div></details>
+    <details class="g acc"><summary><h2>段落英翻中</h2><span class="sub small">6 段</span></summary><div class="accb"><div id="para"></div></div></details>
+    <details class="g acc"><summary><h2>筆試考哪些題型</h2><span class="sub small">3 人整理</span></summary><div class="accb">
+      <div class="stats">
+        <div class="stat"><b>5 題</b><span>英文選擇／填空</span></div>
+        <div class="stat"><b>約 10 題</b><span>單字中翻英</span></div>
+        <div class="stat"><b>2 題</b><span>句子中翻英</span></div>
+        <div class="stat"><b>1 段</b><span>段落英翻中</span></div>
+        <div class="stat"><b>5 項</b><span>列舉公司服務</span></div>
       </div>
-    </div>
-    <div class="grid">
-      <div class="g">
-        <h2>基本資料</h2>
-        <dl class="kv">
-          <dt>中文名稱</dt><dd>桃園航勤股份有限公司（簡稱桃勤）</dd>
-          <dt>英文名稱</dt><dd><b>Taoyuan International Airport Services Co., Ltd.</b>（TIAS）<span class="tag o">筆試考過</span></dd>
-          <dt>設立</dt><dd>1978/11/8 設立登記；1979/2/26 正式營運</dd>
-          <dt>集團</dt><dd>華航集團成員</dd>
-          <dt>據點</dt><dd>桃園國際機場（TPE）；台東豐年機場（TTT）特遣作業組（2000 年起）</dd>
-          <dt>地址</dt><dd>桃園市大園區航勤北路 15 號</dd>
-          <dt>組織</dt><dd>兩大作業單位：<b>地勤服務處</b>、<b>修護廠</b>。地勤處下設作業管制部與 6 個作業部</dd>
-          <dt>地位</dt><dd>台灣五百大服務業；國內規模最大、市占最高的地勤公司</dd>
-        </dl>
-      </div>
-      <div class="g">
-        <h2>股東結構</h2>
-        <div class="bar"><span>中華航空</span><i style="width:98%"></i><span>49%</span></div>
-        <div class="bar"><span>交通部</span><i style="width:90%"></i><span>45%</span></div>
-        <div class="bar"><span>美商 UPS</span><i style="width:12%"></i><span>6%</span></div>
-        <p class="sub small" style="margin-top:12px">UPS（優比速）同時也是桃勤的合作客戶。</p>
-        <h2 style="margin-top:18px">認證與資格</h2>
-        <div class="row">
-          <span class="tag b">IATA ISAGO（台灣首家）</span><span class="tag b">ISO 9001</span><span class="tag b">IATA 地勤委員會會員</span><span class="tag gr">ISO 14001:2015</span><span class="tag gr">ISO 14064-1 溫室氣體查證</span>
-        </div>
-        <p class="sub small" style="margin-top:10px">ISAGO = IATA Safety Audit for Ground Operations，地勤作業安全的最高等級稽核，每 2 年複審一次。</p>
-      </div>
-    </div>
-    <div class="g">
-      <h2>面試可以提的獎項與亮點</h2>
-      <ul class="list">
-        <li><b>2026/5 Skytrax「全球最佳行李運送機場」</b><br><span class="sub small">協力桃園機場獲首獎，並獲機場公司公開表揚（行李裝卸、分揀、運送）</span></li>
-        <li><b>2026/6 樂桃航空 Target Achievement Award – FY25</b><br><span class="sub small">協助樂桃自桃園出發航班達成 82% 準點抵達目標</span></li>
-        <li><b>2026/9 通過 ISO 14001:2015 環境管理系統認證</b><br><span class="sub small">搭配 80 部電動行李拖車頭、首批 8 台電動行李滾帶車，推動淨零</span></li>
-        <li><b>2021 1111 人力銀行「幸福企業金獎」</b><br><span class="sub small">貿易流通類</span></li>
-        <li><b>2020 台灣首家「地面代理一條龍」</b><br><span class="sub small">2019 年底獲准承接報到櫃台代理，2020/2 起執行樂桃航空運務作業</span></li>
-      </ul>
-    </div>
-    <div class="g">
-      <h2>簡要沿革</h2>
-      <ul class="tl">
-        <li><b>1977</b>交通部民航局與中華航空籌組地勤公司，統一桃園機場地勤作業</li>
-        <li class="hl"><b>1979/2/26</b>桃園機場啟用，桃勤整合多家地勤公司人員與裝備，正式營運</li>
-        <li><b>1993</b>更名為「桃園航勤股份有限公司」</li>
-        <li><b>1994</b>申請加入 IATA 地勤委員會</li>
-        <li><b>1998</b>通過 ISO 9002 認證，業界指標</li>
-        <li><b>2000</b>成立台東特遣作業組</li>
-        <li class="hl"><b>2011–2012</b>台灣第一家通過 ISAGO 認證的地勤代理公司</li>
-        <li class="hl"><b>2020</b>執行樂桃航空運務作業，成為地面代理一條龍指標</li>
-        <li><b>2023–2024</b>與景文、萬能、朝陽科大簽產學合作 MOU</li>
-        <li><b>2025/12</b>更新企業識別系統（CIS），以藍、橙為主色</li>
-        <li class="hl"><b>2026</b>Skytrax 最佳行李運送（協力）、樂桃準點獎、ISO 14001</li>
-      </ul>
-    </div>
-    <div class="grid">
-      <div class="g">
-        <h2>員工福利（官網）</h2>
-        <ul>
-          <li>上下班交通車補助</li>
-          <li>員工／眷屬團保、員工健檢</li>
-          <li>三節禮金、生日禮券、國內外旅遊補助</li>
-          <li>結婚補助、子女獎學金</li>
-          <li>社團：羽球、健行、登山露營、水上活動、單車、賞鳥、溫泉</li>
-          <li>提供制服、在職教育訓練</li>
-        </ul>
-      </div>
-      <div class="g">
-        <h2>官網連結</h2>
-        <ul class="list">
-          <li><a href="https://www.tias.com.tw/" target="_blank" rel="noopener">官網首頁</a></li>
-          <li><a href="https://www.tias.com.tw/jobs/jobs-positions" target="_blank" rel="noopener">工作職缺與制式履歷表下載</a></li>
-          <li><a href="https://www.tias.com.tw/clients" target="_blank" rel="noopener">合作客戶</a></li>
-          <li><a href="https://www.tias.com.tw/strengths/strengths-training" target="_blank" rel="noopener">專業訓練課程</a></li>
-        </ul>
-        <p class="sub small" style="margin-top:8px">人資處：(03)398-2578 分機 326 / 315</p>
-      </div>
+    </div></details>
     </div>
   </div>
 
-  <div data-pane="idea" hidden>
-    <div class="g row" style="padding:12px 16px">
-      <div><b>背誦模式</b><div class="sub small">開啟後重點會模糊，先默背再點開對答案</div></div>
-      <span class="sp"></span><button class="btn s" id="reciteBtn">開啟</button>
+  <div data-pane="speak" hidden>
+    <div id="iv"></div>
+    <div id="speakRest">
+    <div class="g act">
+      <div><b>單題練習</b><div class="sub small">隨機一題，60 秒內口頭回答</div></div>
+      <button class="btn o" id="practiceBtn">抽一題</button>
     </div>
-    <div id="ideaBox">
-      <div class="grid">
-        <div class="g">
-          <span class="tag b">願景 Vision</span>
-          <p class="quote m">桃勤專業有口皆碑，地勤服務世界一流，成為客戶最信賴的合作夥伴。</p>
-          <p class="en m">Word-of-Mouth Proficiency. World-Class Ground Service. Worth trusting partner.</p>
-        </div>
-        <div class="g">
-          <span class="tag o">使命 Mission</span>
-          <p class="quote m">提供安全服務，精進智能創新，營造友善職場，追求永續經營。</p>
-          <p class="en m">Provide Safety Service. Improve Intelligence Innovation. Build Friendly Environment. Aim for Sustainable Development.</p>
-        </div>
-      </div>
-      <div class="g">
-        <h2>使命的四個面向</h2>
-        <div class="pill4">
-          <div><b>服務面</b><br><span class="m">呵護客貨航機作業，確保安全順利</span></div>
-          <div><b>創新面</b><br><span class="m">結合服務及智能創新，與國際標準接軌</span></div>
-          <div><b>員工面</b><br><span class="m">提供友善職場，凝聚向心力，共創幸福企業</span></div>
-          <div><b>經營面</b><br><span class="m">提升專業及競爭力，追求盈利及永續經營</span></div>
-        </div>
-      </div>
-      <div class="grid">
-        <div class="g">
-          <h2>永續經營最高原則</h2>
-          <p class="quote"><span class="m">目標 TARGET、智慧 INTELLIGENCE、積極 ACTIVENESS、服務 SERVICE</span></p>
-          <p class="sub small">字首 = T・I・A・S</p>
-          <h2 style="margin-top:16px">作業目標</h2>
-          <p class="quote m">安全、效率、服務</p>
-          <p class="sub small">官網與新聞反覆出現的三個詞，回答「你對桃勤的了解」時很好用。</p>
-        </div>
-        <div class="g">
-          <h2>服務精神</h2>
-          <p>秉持<b class="m">五星級飯店的服務精神</b>，讓航機在桃園得到充分的歇息與補給，以最佳狀態迎接下一段航程。</p>
-          <h2 style="margin-top:16px">CIS 企業識別（2025 更新）</h2>
-          <p><b style="color:var(--blue)">藍色</b>：飛行軌跡與機翼，代表速度、穩定、效率，也呼應環境永續。</p>
-          <p><b style="color:var(--orange)">橙色</b>：旭日東昇與全球連結，象徵循環經濟與合作共榮。</p>
-        </div>
-      </div>
-      <div class="g">
-        <h2>品質政策六大要點</h2>
-        <div class="pill4">
-          <div><b>顧客為尊</b><br><span class="small">了解顧客需求，適時解決問題</span></div>
-          <div><b>全員有責</b><br><span class="small">系統化、制度化、作業標準化</span></div>
-          <div><b>強化團隊</b><br><span class="small">上情下達、下情上陳，凝聚共識</span></div>
-          <div><b>確守制度</b><br><span class="small">落實 ISO 9001：<span class="m">做＝說＝寫</span></span></div>
-          <div><b>掌握時效</b><br><span class="small"><span class="m">第一次就把對的事情做好</span></span></div>
-          <div><b>定率衡量</b><br><span class="small">量化衡量品質、安全、士氣</span></div>
-        </div>
-      </div>
-      <div class="g">
-        <h2>ESG 三面向重點</h2>
-        <div class="pill4">
-          <div><b>E 環境</b><br><span class="small">溫室氣體盤查、80 部電動行李拖車頭、電動滾帶車、綠色採購、ISO 14001、響應地球一小時</span></div>
-          <div><b>S 社會</b><br><span class="small">產學合作、捐血與公益活動、協助航警反詐宣導、內外部教育訓練</span></div>
-          <div><b>G 治理</b><br><span class="small">電子 E 化流程、AI 智能翻譯（旅客服務）、智能排班系統</span></div>
-        </div>
-      </div>
+    <details class="g acc" id="a-pa"><summary><h2>英文廣播朗讀</h2><span class="sub small">5 篇</span></summary><div class="accb">
+      <p class="sub">面試第一關就是唸桌上的廣播詞。按「計時朗讀」開始唸，唸完按停止，會算出你的語速。</p>
+      <div class="row"><span class="tag gr">目標：每分鐘 130–150 字</span><span class="tag">太慢會被提醒</span></div>
+      <div class="row" style="margin-top:12px"><span class="small sub">示範語速</span><div class="seg mini" id="rate" style="margin:0;flex:1;max-width:280px"><button data-r="0.85">慢</button><button data-r="1">正常</button><button data-r="1.12">快</button></div></div>
+      <div id="paList" style="margin-top:10px"></div>
+      <p class="note" style="margin:12px 0 0">廣播稿與班機號碼為練習用範例，非桃勤官方稿。示範發音使用瀏覽器內建語音。</p>
+    </div></details>
+    <details class="g acc" id="a-abc"><summary><h2>英文代字</h2><span class="sub small">Alpha、Bravo…</span></summary><div class="accb">
+      <p class="sub">桃勤官網的地勤專業訓練就有「英文代字認識」。報訂位代號、行李條號碼、機號時都會用到。點字母聽發音。</p>
+      <div class="pa" id="paGrid"></div>
+      <div style="height:16px"></div>
+      <div class="row"><h2 style="margin:0">練習：把代號念出來</h2><span class="sp"></span><button class="btn s" id="spNext">換一組</button></div>
+      <button class="flash" id="spCard"></button>
+    </div></details>
     </div>
-  </div>
-
-  <div data-pane="svc" hidden>
-    <div class="g row" style="padding:12px 16px">
-      <div><b>筆試會考「列舉 5 項服務」</b><div class="sub small">點圖示看細節，背熟後用默寫測驗確認</div></div>
-      <span class="sp"></span><button class="btn o" id="drillBtn">默寫測驗</button>
-    </div>
-    <div class="svc" id="svcGrid"></div>
-    <div class="g">
-      <h2>記憶口訣：人 → 機 → 貨 → 後勤</h2>
-      <div class="grp">
-        <div><b>人（旅客）</b>運務服務、旅客服務</div>
-        <div><b>機（航機）</b>機坪服務、機艙服務、客機裝卸</div>
-        <div><b>貨（貨物）</b>貨機裝卸、貨運服務</div>
-        <div><b>後勤</b>修護服務、作業管制</div>
-      </div>
-      <p class="sub small" style="margin-top:10px">順著一架飛機從旅客報到、航機落地、裝卸貨，到幕後的裝備維修與調度來記，比死背好記。</p>
-    </div>
-  </div>
-
-  <div data-pane="air" hidden>
-    <div class="g">
-      <div class="row"><input type="search" id="aq" placeholder="搜尋中文、英文或代碼，例如 樂桃 / Peach / MM" aria-label="搜尋航空公司"></div>
-      <div class="chips" id="aChips" style="margin-top:12px;padding-bottom:0"></div>
-    </div>
-    <div class="g">
-      <div class="row" style="margin-bottom:4px"><h2 style="margin:0">隨機抽考</h2><span class="sp"></span><button class="btn s" id="aqNext">下一家</button></div>
-      <button class="flash" id="aqCard"></button>
-    </div>
-    <div class="g">
-      <div class="row"><h2 style="margin:0" id="aCount"></h2></div>
-      <div id="aList"></div>
-    </div>
-    <p class="note">名單來自官網「合作客戶」頁。兩碼航空代碼是補充資料（非官網內容），方便你認識報到櫃台與班機號碼。</p>
   </div>
 </section>
 
-<!-- ============ 消息 ============ -->
-<section class="view" id="v-news">
-  <header class="top"><div><small>同步自 tias.com.tw 最新消息</small><h1>官網公告</h1></div><button class="round themebtn" aria-label="切換深淺色"><svg class="ic" viewBox="0 0 24 24"></svg></button></header>
-  <div class="g row" style="padding:14px 16px">
-    <div><b id="nsStatus">讀取中…</b><div class="sub small" id="nsSub"></div></div>
-    <span class="sp"></span>
-    <button class="btn s" id="nsRefresh"><svg class="ic" viewBox="0 0 24 24" data-i="refresh"></svg>更新</button>
+<!-- ============ 單字 ============ -->
+<section class="view" id="v-vocab">
+  <header class="top"><div><small>地勤必考英文</small><h1>單字與英文</h1></div><button class="round themebtn" aria-label="切換深淺色"><svg class="ic" viewBox="0 0 24 24"></svg></button></header>
+  <div class="seg" role="tablist"><button data-s="words">單字</button><button data-s="sent">句子</button></div>
+
+  <div data-pane="words">
+    <div class="g act" id="rvCard"></div>
+    <div class="g" style="padding:14px">
+      <input type="search" id="vq" placeholder="搜尋中文或英文" aria-label="搜尋單字">
+      <div class="chips" id="vChips" style="margin-top:12px;padding-bottom:4px"></div>
+      <div class="seg mini" id="vMode" style="margin:6px 0 0"><button data-m="list">列表</button><button data-m="card">翻卡</button><button data-m="quiz">中翻英測驗</button></div>
+    </div>
+    <div id="vBody"></div>
   </div>
-  <div class="g" id="nsHi"></div>
-  <div class="chips" id="nsChips"></div>
-  <div class="g">
-    <div id="nsList"></div>
-    <div class="row" style="margin-top:12px"><button class="btn s" id="nsReadAll">全部標為已讀</button><a class="btn s" href="https://www.tias.com.tw/news" target="_blank" rel="noopener">開啟官網</a></div>
+
+  <div data-pane="sent" hidden>
+    <div class="g act">
+      <div><b>句子中翻英 40 句</b><div class="sub small">標示「考過」的是面試者回報的原題，其他是自編練習</div></div>
+      <button class="btn s" id="sentAll">全部展開</button>
+    </div>
+    <div class="g"><div id="sentList"></div></div>
   </div>
-  <p class="note">每次打開 App 會自動檢查（間隔 30 分鐘），官網有新公告會顯示紅色 NEW 和分頁徽章。讀取是透過 r.jina.ai 轉成文字；連不上時會顯示上次存下的清單。</p>
 </section>
 
 <!-- ============ 面試 ============ -->
 <section class="view" id="v-interview">
   <header class="top"><div><small>整理自 3 位運務員面試經驗</small><h1>面試準備</h1></div><button class="round themebtn" aria-label="切換深淺色"><svg class="ic" viewBox="0 0 24 24"></svg></button></header>
-  <div class="seg" role="tablist"><button data-s="flow">流程</button><button data-s="exp">經驗</button><button data-s="bank">題庫</button><button data-s="exam">筆試</button></div>
+  <div class="seg" role="tablist"><button data-s="flow">流程</button><button data-s="exp">經驗</button><button data-s="bank">題庫</button></div>
 
   <div data-pane="flow">
     <div class="g">
@@ -362,8 +199,7 @@
         <li><b>了解公司</b>：服務項目、代理航空、經營理念、獲獎</li>
       </ul>
     </div>
-    <div class="g">
-      <div class="row"><span class="tag">面試者 A</span><span class="tag r">未錄取</span><span class="sp"></span><span class="sub small">2026/04/09 分享</span></div>
+    <details class="g acc"><summary><h2>面試者 A</h2><span class="tag r">未錄取</span><span class="sub small">2026/04/09 分享</span></summary><div class="accb">
       <div class="meta"><div><b>2026.3</b><span>面試時間</span></div><div><b>普通</b><span>難度</span></div><div><b>4/5</b><span>評價</span></div><div><b>3 天內</b><span>收到結果</span></div></div>
       <h3>過程</h3>
       <ul class="sub">
@@ -376,9 +212,8 @@
       <ul class="sub"><li>是否有難忘的客戶服務經驗（答：五星飯店短時間消化大量旅客）</li><li>如何通勤跟租屋（答：先借住朋友家，錄取後在南崁或菓林租屋）</li><li>要輪班、可能很晚下班能否接受（答：了解工作性質，願意配合）</li></ul>
       <h3 style="margin-top:10px">他的建議</h3>
       <p class="sub">先上網了解服務範疇、合作公司、營業理念，<b>最好能默寫，因為可能是手寫題</b>；熟悉履歷，有自信地說明自己為何適合。</p>
-    </div>
-    <div class="g">
-      <div class="row"><span class="tag">面試者 B</span><span class="tag r">未錄取</span><span class="tag o">精選</span><span class="sp"></span><span class="sub small">2026/04/02 分享</span></div>
+    </div></details>
+    <details class="g acc"><summary><h2>面試者 B</h2><span class="tag r">未錄取</span><span class="tag o">精選</span><span class="sub small">2026/04/02 分享</span></summary><div class="accb">
       <div class="meta"><div><b>2026.3</b><span>面試時間</span></div><div><b>低</b><span>難度</span></div><div><b>4/5</b><span>評價</span></div><div><b>3–7 天</b><span>收到結果</span></div></div>
       <h3>筆試題型</h3>
       <ul class="sub">
@@ -399,9 +234,8 @@
       </ul>
       <h3 style="margin-top:10px">他的建議</h3>
       <p class="sub">表現積極有效率；想好「有想了解航勤其他單位的事項嗎」怎麼回答；穿套裝，女生馬尾或法式包頭。</p>
-    </div>
-    <div class="g">
-      <div class="row"><span class="tag">面試者 C</span><span class="tag gr">錄取</span><span class="sp"></span><span class="sub small">2026/03/03 分享</span></div>
+    </div></details>
+    <details class="g acc"><summary><h2>面試者 C</h2><span class="tag gr">錄取</span><span class="sub small">2026/03/03 分享</span></summary><div class="accb">
       <div class="meta"><div><b>2025.6</b><span>面試時間</span></div><div><b>普通</b><span>難度</span></div><div><b>4/5</b><span>評價</span></div><div><b>1 週以上</b><span>收到結果</span></div></div>
       <h3>過程</h3>
       <ul class="sub">
@@ -411,115 +245,243 @@
       </ul>
       <h3 style="margin-top:10px">錄取者的建議</h3>
       <p class="sub">表現出<b>吃苦耐勞</b>、舉實際例子；說明可以接受輪班（例如過去做服務業）；對履歷很熟、表現自信（「非我不可」）；有機場相關經驗（如機場服務台）較容易錄取。他也提到代理公司很辛苦、沒有優惠機票，但薪水不錯，是很好的磨練。</p>
-    </div>
+    </div></details>
   </div>
 
   <div data-pane="bank" hidden>
-    <div class="g row" style="padding:12px 16px">
-      <div><b>抽題計時練習</b><div class="sub small">隨機一題，60 秒內口頭回答</div></div>
-      <span class="sp"></span><button class="btn o" id="practiceBtn">開始</button>
+    <div class="g act">
+      <div><b>想好了就開口講</b><div class="sub small">整場模擬面試和單題練習都在「練習」分頁</div></div>
+      <button class="btn s" data-go="practice" data-seg="speak">去練習</button>
     </div>
     <div class="g"><div id="qList"></div></div>
     <div class="g">
       <h2>反問題建議（「想了解其他單位嗎？」）</h2>
       <ul class="list" id="askList"></ul>
     </div>
-    <p class="note">回答方向是根據面試經驗整理的建議，請換成你自己的真實經歷；寫下的回答只存在這台裝置的瀏覽器裡。</p>
+    <p class="note">回答方向是根據面試經驗整理的建議，請換成你自己的真實經歷；寫下的回答會存在這台裝置；登入後也會同步到你自己的雲端，其他人看不到。</p>
   </div>
 
-  <div data-pane="exam" hidden>
-    <div id="mock"></div>
-    <div id="examRest">
+</section>
+
+<!-- ============ 公司 ============ -->
+<section class="view" id="v-company">
+  <header class="top"><div><small>Taoyuan International Airport Services</small><h1>認識桃勤</h1></div><button class="round themebtn" aria-label="切換深淺色"><svg class="ic" viewBox="0 0 24 24"></svg></button></header>
+  <div class="seg" role="tablist"><button data-s="info">概況</button><button data-s="idea">理念</button><button data-s="svc">服務</button><button data-s="air">航空</button><button data-s="news">公告<i class="dot" data-dot></i></button></div>
+
+  <div data-pane="info">
     <div class="g">
-      <h2>筆試題型（3 人整理）</h2>
-      <div class="stats">
-        <div class="stat"><b>5 題</b><span>英文選擇／填空</span></div>
-        <div class="stat"><b>約 10 題</b><span>單字中翻英</span></div>
-        <div class="stat"><b>2 題</b><span>句子中翻英</span></div>
-        <div class="stat"><b>1 段</b><span>段落英翻中</span></div>
-        <div class="stat"><b>5 項</b><span>列舉公司服務</span></div>
+      <h2>一眼看懂桃勤</h2>
+      <div class="stats s3">
+        <div class="stat"><b>1979</b><span>隨桃園機場啟用正式營運</span></div>
+        <div class="stat"><b>近 200 萬</b><span>累計服務航機架次</span></div>
+        <div class="stat"><b>約 80%</b><span>桃園機場定期航空客戶市占</span></div>
+        <div class="stat"><b>71+</b><span>合作航空公司</span></div>
+        <div class="stat"><b>18</b><span>服務遍及的國家與地區</span></div>
+        <div class="stat"><b>3,646</b><span>地勤裝備（動力 802、非動力 2,844）</span></div>
       </div>
-      <div class="row" style="margin-top:14px"><button class="btn" data-go="vocab" data-seg="words">練單字</button><button class="btn s" data-go="vocab" data-seg="sent">練句子</button><button class="btn s" data-go="company" data-seg="svc">默寫服務</button></div>
+    </div>
+    <div class="grid">
+      <div class="g">
+        <h2>基本資料</h2>
+        <dl class="kv">
+          <dt>中文名稱</dt><dd>桃園航勤股份有限公司（簡稱桃勤）</dd>
+          <dt>英文名稱</dt><dd><b>Taoyuan International Airport Services Co., Ltd.</b>（TIAS）<span class="tag o">筆試考過</span></dd>
+          <dt>設立</dt><dd>1978/11/8 設立登記；1979/2/26 正式營運</dd>
+          <dt>集團</dt><dd>華航集團成員</dd>
+          <dt>據點</dt><dd>桃園國際機場（TPE）；台東豐年機場（TTT）特遣作業組（2000 年起）</dd>
+          <dt>地址</dt><dd>桃園市大園區航勤北路 15 號</dd>
+          <dt>組織</dt><dd>兩大作業單位：<b>地勤服務處</b>、<b>修護廠</b>。地勤處下設作業管制部與 6 個作業部</dd>
+          <dt>地位</dt><dd>台灣五百大服務業；國內規模最大、市占最高的地勤公司</dd>
+        </dl>
+      </div>
+      <div class="g">
+        <h2>股東結構</h2>
+        <div class="bar"><span>中華航空</span><i style="width:98%"></i><span>49%</span></div>
+        <div class="bar"><span>交通部</span><i style="width:90%"></i><span>45%</span></div>
+        <div class="bar"><span>美商 UPS</span><i style="width:12%"></i><span>6%</span></div>
+        <p class="sub small" style="margin-top:12px">UPS（優比速）同時也是桃勤的合作客戶。</p>
+        <h2 style="margin-top:18px">認證與資格</h2>
+        <div class="row">
+          <span class="tag b">IATA ISAGO（台灣首家）</span><span class="tag b">ISO 9001</span><span class="tag b">IATA 地勤委員會會員</span><span class="tag gr">ISO 14001:2015</span><span class="tag gr">ISO 14064-1 溫室氣體查證</span>
+        </div>
+        <p class="sub small" style="margin-top:10px">ISAGO = IATA Safety Audit for Ground Operations，地勤作業安全的最高等級稽核，每 2 年複審一次。</p>
+      </div>
     </div>
     <div class="g">
-      <div class="row"><h2 style="margin:0">今日英文選擇題</h2><span class="sp"></span><b id="mcScore" class="sub"></b></div>
-      <p class="note" style="margin-left:0">題庫共 100 題，每天自動換 5 題，20 天輪完一遍。自編練習題，題型比照面試者描述。</p>
-      <div id="mcq"></div>
-      <button class="btn s" id="mcReset" style="margin-top:8px">重新作答</button>
+      <h2>面試可以提的獎項與亮點</h2>
+      <ul class="list">
+        <li><b>2026/5 Skytrax「全球最佳行李運送機場」</b><br><span class="sub small">協力桃園機場獲首獎，並獲機場公司公開表揚（行李裝卸、分揀、運送）</span></li>
+        <li><b>2026/6 樂桃航空 Target Achievement Award – FY25</b><br><span class="sub small">協助樂桃自桃園出發航班達成 82% 準點抵達目標</span></li>
+        <li><b>2026/9 通過 ISO 14001:2015 環境管理系統認證</b><br><span class="sub small">搭配 80 部電動行李拖車頭、首批 8 台電動行李滾帶車，推動淨零</span></li>
+        <li><b>2021 1111 人力銀行「幸福企業金獎」</b><br><span class="sub small">貿易流通類</span></li>
+        <li><b>2020 台灣首家「地面代理一條龍」</b><br><span class="sub small">2019 年底獲准承接報到櫃台代理，2020/2 起執行樂桃航空運務作業</span></li>
+      </ul>
     </div>
-    <div class="g" id="mcOldCard" hidden>
-      <h2>之前答錯的選擇題</h2>
-      <p class="note" style="margin-left:0" id="mcRest"></p>
-      <div id="mcOld"></div>
+    <details class="g acc"><summary><h2>簡要沿革</h2><span class="sub small">1977–2026</span></summary><div class="accb">
+      <ul class="tl">
+        <li><b>1977</b>交通部民航局與中華航空籌組地勤公司，統一桃園機場地勤作業</li>
+        <li class="hl"><b>1979/2/26</b>桃園機場啟用，桃勤整合多家地勤公司人員與裝備，正式營運</li>
+        <li><b>1993</b>更名為「桃園航勤股份有限公司」</li>
+        <li><b>1994</b>申請加入 IATA 地勤委員會</li>
+        <li><b>1998</b>通過 ISO 9002 認證，業界指標</li>
+        <li><b>2000</b>成立台東特遣作業組</li>
+        <li class="hl"><b>2011–2012</b>台灣第一家通過 ISAGO 認證的地勤代理公司</li>
+        <li class="hl"><b>2020</b>執行樂桃航空運務作業，成為地面代理一條龍指標</li>
+        <li><b>2023–2024</b>與景文、萬能、朝陽科大簽產學合作 MOU</li>
+        <li><b>2025/12</b>更新企業識別系統（CIS），以藍、橙為主色</li>
+        <li class="hl"><b>2026</b>Skytrax 最佳行李運送（協力）、樂桃準點獎、ISO 14001</li>
+      </ul>
+    </div></details>
+    <div class="grid">
+      <details class="g acc"><summary><h2>員工福利</h2><span class="sub small">6 項</span></summary><div class="accb">
+        <ul>
+          <li>上下班交通車補助</li>
+          <li>員工／眷屬團保、員工健檢</li>
+          <li>三節禮金、生日禮券、國內外旅遊補助</li>
+          <li>結婚補助、子女獎學金</li>
+          <li>社團：羽球、健行、登山露營、水上活動、單車、賞鳥、溫泉</li>
+          <li>提供制服、在職教育訓練</li>
+        </ul>
+      </div></details>
+      <details class="g acc"><summary><h2>官網連結</h2><span class="sub small">4 個</span></summary><div class="accb">
+        <ul class="list">
+          <li><a href="https://www.tias.com.tw/" target="_blank" rel="noopener">官網首頁</a></li>
+          <li><a href="https://www.tias.com.tw/jobs/jobs-positions" target="_blank" rel="noopener">工作職缺與制式履歷表下載</a></li>
+          <li><a href="https://www.tias.com.tw/clients" target="_blank" rel="noopener">合作客戶</a></li>
+          <li><a href="https://www.tias.com.tw/strengths/strengths-training" target="_blank" rel="noopener">專業訓練課程</a></li>
+        </ul>
+        <p class="sub small" style="margin-top:8px">人資處：(03)398-2578 分機 326 / 315</p>
+      </div></details>
+    </div>
+  </div>
+
+  <div data-pane="idea" hidden>
+    <div class="g act">
+      <div><b>背誦模式</b><div class="sub small">開啟後重點會模糊，先默背再點開對答案</div></div>
+      <button class="btn s" id="reciteBtn">開啟</button>
+    </div>
+    <div id="ideaBox">
+      <div class="grid">
+        <div class="g">
+          <span class="tag b">願景 Vision</span>
+          <p class="quote m">桃勤專業有口皆碑，地勤服務世界一流，成為客戶最信賴的合作夥伴。</p>
+          <p class="en m">Word-of-Mouth Proficiency. World-Class Ground Service. Worth trusting partner.</p>
+        </div>
+        <div class="g">
+          <span class="tag o">使命 Mission</span>
+          <p class="quote m">提供安全服務，精進智能創新，營造友善職場，追求永續經營。</p>
+          <p class="en m">Provide Safety Service. Improve Intelligence Innovation. Build Friendly Environment. Aim for Sustainable Development.</p>
+        </div>
+      </div>
+      <div class="g">
+        <h2>使命的四個面向</h2>
+        <div class="pill4">
+          <div><b>服務面</b><br><span class="m">呵護客貨航機作業，確保安全順利</span></div>
+          <div><b>創新面</b><br><span class="m">結合服務及智能創新，與國際標準接軌</span></div>
+          <div><b>員工面</b><br><span class="m">提供友善職場，凝聚向心力，共創幸福企業</span></div>
+          <div><b>經營面</b><br><span class="m">提升專業及競爭力，追求盈利及永續經營</span></div>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="g">
+          <h2>永續經營最高原則</h2>
+          <p class="quote"><span class="m">目標 TARGET、智慧 INTELLIGENCE、積極 ACTIVENESS、服務 SERVICE</span></p>
+          <p class="sub small">字首 = T・I・A・S</p>
+          <h2 style="margin-top:16px">作業目標</h2>
+          <p class="quote m">安全、效率、服務</p>
+          <p class="sub small">官網與新聞反覆出現的三個詞，回答「你對桃勤的了解」時很好用。</p>
+        </div>
+        <div class="g">
+          <h2>服務精神</h2>
+          <p>秉持<b class="m">五星級飯店的服務精神</b>，讓航機在桃園得到充分的歇息與補給，以最佳狀態迎接下一段航程。</p>
+          <h2 style="margin-top:16px">CIS 企業識別（2025 更新）</h2>
+          <p><b style="color:var(--blue)">藍色</b>：飛行軌跡與機翼，代表速度、穩定、效率，也呼應環境永續。</p>
+          <p><b style="color:var(--orange)">橙色</b>：旭日東昇與全球連結，象徵循環經濟與合作共榮。</p>
+        </div>
+      </div>
+      <details class="g acc"><summary><h2>品質政策六大要點</h2><span class="sub small">6 點</span></summary><div class="accb">
+        <div class="pill4">
+          <div><b>顧客為尊</b><br><span class="small">了解顧客需求，適時解決問題</span></div>
+          <div><b>全員有責</b><br><span class="small">系統化、制度化、作業標準化</span></div>
+          <div><b>強化團隊</b><br><span class="small">上情下達、下情上陳，凝聚共識</span></div>
+          <div><b>確守制度</b><br><span class="small">落實 ISO 9001：<span class="m">做＝說＝寫</span></span></div>
+          <div><b>掌握時效</b><br><span class="small"><span class="m">第一次就把對的事情做好</span></span></div>
+          <div><b>定率衡量</b><br><span class="small">量化衡量品質、安全、士氣</span></div>
+        </div>
+      </div></details>
+      <details class="g acc"><summary><h2>ESG 三面向重點</h2><span class="sub small">環境、社會、治理</span></summary><div class="accb">
+        <div class="pill4">
+          <div><b>E 環境</b><br><span class="small">溫室氣體盤查、80 部電動行李拖車頭、電動滾帶車、綠色採購、ISO 14001、響應地球一小時</span></div>
+          <div><b>S 社會</b><br><span class="small">產學合作、捐血與公益活動、協助航警反詐宣導、內外部教育訓練</span></div>
+          <div><b>G 治理</b><br><span class="small">電子 E 化流程、AI 智能翻譯（旅客服務）、智能排班系統</span></div>
+        </div>
+      </div></details>
+    </div>
+  </div>
+
+  <div data-pane="svc" hidden>
+    <div class="g act">
+      <div><b>筆試會考「列舉 5 項服務」</b><div class="sub small">點圖示看細節，背熟後用默寫測驗確認</div></div>
+      <button class="btn o" id="drillBtn">默寫測驗</button>
+    </div>
+    <div class="svc" id="svcGrid"></div>
+    <div class="g">
+      <h2>記憶口訣：人 → 機 → 貨 → 後勤</h2>
+      <div class="grp">
+        <div><b>人（旅客）</b>運務服務、旅客服務</div>
+        <div><b>機（航機）</b>機坪服務、機艙服務、客機裝卸</div>
+        <div><b>貨（貨物）</b>貨機裝卸、貨運服務</div>
+        <div><b>後勤</b>修護服務、作業管制</div>
+      </div>
+      <p class="sub small" style="margin-top:10px">順著一架飛機從旅客報到、航機落地、裝卸貨，到幕後的裝備維修與調度來記，比死背好記。</p>
+    </div>
+  </div>
+
+  <div data-pane="air" hidden>
+    <div class="g">
+      <div class="row"><input type="search" id="aq" placeholder="搜尋中文、英文或代碼，例如 樂桃 / Peach / MM" aria-label="搜尋航空公司"></div>
+      <div class="chips" id="aChips" style="margin-top:12px;padding-bottom:0"></div>
     </div>
     <div class="g">
-      <h2>段落英翻中練習</h2>
-      <div id="para"></div>
+      <div class="row" style="margin-bottom:4px"><h2 style="margin:0">隨機抽考</h2><span class="sp"></span><button class="btn s" id="aqNext">下一家</button></div>
+      <button class="flash" id="aqCard"></button>
     </div>
+    <div class="g">
+      <div class="row"><h2 style="margin:0" id="aCount"></h2></div>
+      <div id="aList"></div>
     </div>
+    <p class="note">名單來自官網「合作客戶」頁。兩碼航空代碼是補充資料（非官網內容），方便你認識報到櫃台與班機號碼。</p>
+  </div>
+
+  <div data-pane="news" hidden>
+    <div class="g act">
+      <div><b id="nsStatus">讀取中…</b><div class="sub small" id="nsSub"></div></div>
+      <button class="btn s" id="nsRefresh"><svg class="ic" viewBox="0 0 24 24" data-i="refresh"></svg>更新</button>
+    </div>
+    <div class="g" id="nsHi"></div>
+    <div class="chips" id="nsChips"></div>
+    <div class="g">
+      <div id="nsList"></div>
+      <div class="row" style="margin-top:12px"><button class="btn s" id="nsReadAll">全部標為已讀</button><a class="btn s" href="https://www.tias.com.tw/news" target="_blank" rel="noopener">開啟官網</a></div>
+    </div>
+    <p class="note">每次打開 App 會自動檢查（間隔 30 分鐘），官網有新公告會顯示紅色 NEW，「公司」分頁上也會有數字。讀取是透過 r.jina.ai 轉成文字；連不上時會顯示上次存下的清單。</p>
   </div>
 </section>
 
-<!-- ============ 單字 ============ -->
-<section class="view" id="v-vocab">
-  <header class="top"><div><small>地勤必考英文</small><h1>單字與英文</h1></div><button class="round themebtn" aria-label="切換深淺色"><svg class="ic" viewBox="0 0 24 24"></svg></button></header>
-  <div class="seg" role="tablist"><button data-s="words">單字</button><button data-s="sent">句子</button><button data-s="pa">廣播</button><button data-s="abc">代字</button></div>
-
-  <div data-pane="words">
-    <div class="g act" id="rvCard"></div>
-    <div class="g" style="padding:14px">
-      <input type="search" id="vq" placeholder="搜尋中文或英文" aria-label="搜尋單字">
-      <div class="chips" id="vChips" style="margin-top:12px;padding-bottom:4px"></div>
-      <div class="seg mini" id="vMode" style="margin:6px 0 0"><button data-m="list">列表</button><button data-m="card">翻卡</button><button data-m="quiz">中翻英測驗</button></div>
-    </div>
-    <div id="vBody"></div>
-  </div>
-
-  <div data-pane="sent" hidden>
-    <div class="g row" style="padding:12px 16px">
-      <div><b>句子中翻英</b><div class="sub small">先自己說或寫，再點開參考答案。標示「考過」是面試者回報的原題。</div></div>
-      <span class="sp"></span><button class="btn s" id="sentAll">全部展開</button>
-    </div>
-    <div class="g"><div id="sentList"></div></div>
-  </div>
-
-  <div data-pane="pa" hidden>
-    <div class="g">
-      <h2>英文廣播朗讀</h2>
-      <p class="sub">面試第一關就是唸桌上的廣播詞。按「計時朗讀」開始唸，唸完按停止，會算出你的語速。</p>
-      <div class="row"><span class="tag gr">目標：每分鐘 130–150 字</span><span class="tag">太慢會被提醒</span></div>
-      <div class="row" style="margin-top:12px"><span class="small sub">示範語速</span><div class="seg mini" id="rate" style="margin:0;flex:1;max-width:280px"><button data-r="0.85">慢</button><button data-r="1">正常</button><button data-r="1.12">快</button></div></div>
-    </div>
-    <div id="paList"></div>
-    <p class="note">廣播稿與班機號碼為練習用範例，非桃勤官方稿。示範發音使用瀏覽器內建語音。</p>
-  </div>
-
-  <div data-pane="abc" hidden>
-    <div class="g">
-      <h2>英文代字（Phonetic Alphabet）</h2>
-      <p class="sub">桃勤官網的地勤專業訓練就有「英文代字認識」。報訂位代號、行李條號碼、機號時都會用到。點字母聽發音。</p>
-      <div class="pa" id="paGrid"></div>
-    </div>
-    <div class="g">
-      <div class="row"><h2 style="margin:0">練習：把代號念出來</h2><span class="sp"></span><button class="btn s" id="spNext">換一組</button></div>
-      <button class="flash" id="spCard"></button>
-    </div>
-  </div>
-</section>
 </main>
 
 <nav class="tabbar" aria-label="主選單">
   <span class="tab-ink" id="tabInk" aria-hidden="true"></span>
   <button data-v="home"><svg class="ic" viewBox="0 0 24 24" data-i="home"></svg><span>總覽</span></button>
-  <button data-v="company"><svg class="ic" viewBox="0 0 24 24" data-i="company"></svg><span>公司</span></button>
-  <button data-v="news"><svg class="ic" viewBox="0 0 24 24" data-i="news"></svg><span>公告</span><i class="dot" id="newsDot"></i></button>
-  <button data-v="interview"><svg class="ic" viewBox="0 0 24 24" data-i="chat"></svg><span>面試</span></button>
+  <button data-v="practice"><svg class="ic" viewBox="0 0 24 24" data-i="edit"></svg><span>練習</span></button>
   <button data-v="vocab"><svg class="ic" viewBox="0 0 24 24" data-i="book"></svg><span>單字</span></button>
+  <button data-v="interview"><svg class="ic" viewBox="0 0 24 24" data-i="chat"></svg><span>面試</span></button>
+  <button data-v="company"><svg class="ic" viewBox="0 0 24 24" data-i="company"></svg><span>公司</span><i class="dot" data-dot></i></button>
 </nav>
 
 <div class="sheet" id="sheet" hidden><div class="scrim"></div><div class="panel" role="dialog" aria-modal="true" tabindex="-1"><div class="grab" aria-hidden="true"></div><button class="x" id="sheetX" aria-label="關閉">×</button><div id="sheetBody"></div></div></div>
-<div class="toast" id="toast" role="status"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
-<script type="module" src="js/app.js?v=1.5.0"></script>
+<script type="module" src="js/app.js?v=2.0.0"></script>
 </body>
 </html>

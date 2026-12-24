@@ -10,7 +10,9 @@ const FB_VERSION = '10.14.1';
 const PREFIX = 'interviewapp:';
 
 // 會同步到雲端的資料；外觀、目前分頁等只存在這台裝置
-export const SYNC_KEYS = ['known', 'weak', 'srs', 'ans', 'chk', 'mc', 'exams', 'seen'];
+// tr：中英互翻、co：公司題默寫、days：每天完成了哪些任務
+export const SYNC_KEYS = ['known', 'weak', 'srs', 'ans', 'chk', 'mc', 'exams', 'seen', 'tr', 'co', 'days'];
+const LISTS = ['known', 'weak', 'chk', 'seen'];          // 這幾項是清單，其他是「編號 → 內容」
 
 export const status = {
   mode: firebaseConfig ? 'cloud' : 'local',
@@ -26,8 +28,10 @@ const listeners = new Set();
 export const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const emit = (keys) => listeners.forEach(fn => fn(keys));
 
+// 舊版第一次登入時，會把空的清單存成 {}，讀到時當作沒有資料
+const clean = (k, v, d) => (LISTS.includes(k) && !Array.isArray(v) ? d : v);
 export function get(k, d) {
-  try { const v = localStorage.getItem(PREFIX + k); if (v != null) return JSON.parse(v); } catch (e) { /* 無法使用 localStorage 時改用記憶體 */ }
+  try { const v = localStorage.getItem(PREFIX + k); if (v != null) return clean(k, JSON.parse(v), d); } catch (e) { /* 無法使用 localStorage 時改用記憶體 */ }
   return k in mem ? mem[k] : d;
 }
 function setLocal(k, v) {
@@ -67,14 +71,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 export function mergeFirst(remote) {
   const out = {};
   for (const k of SYNC_KEYS) {
-    const l = get(k, undefined), r = remote[k];
-    if (Array.isArray(l) || Array.isArray(r)) out[k] = [...new Set([...(r || []), ...(l || [])])];
+    const l = get(k, undefined), r = clean(k, remote[k], undefined);
+    if (LISTS.includes(k)) out[k] = [...new Set([...(r || []), ...(l || [])])];
     else {
       const o = { ...(l || {}) };
       for (const [kk, vv] of Object.entries(r || {})) if (vv !== '' && vv != null) o[kk] = vv;
       out[k] = o;
     }
   }
+  // 同一天在兩台裝置各做了幾項任務，合在一起算
+  for (const [d, v] of Object.entries(get('days', {}))) out.days[d] = { ...v, ...out.days[d] };
   // 兩台裝置對同一個單字記錄不同時，看複習排程：第 0 級代表最近答錯，算不熟；其他算記住
   const k = new Set(out.known), w = new Set(out.weak), missed = e => out.srs[e]?.[0] === 0;
   out.known = out.known.filter(e => !w.has(e) || !missed(e));

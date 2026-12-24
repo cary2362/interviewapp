@@ -92,6 +92,8 @@ function draw() {
   if (run) { clock(); clearInterval(tick); tick = setInterval(clock, 1000); }
   else $$('.seg[data-self]', b).forEach(sg => { const v = M.ok[sg.dataset.self][+sg.dataset.i], x = v !== null && $(`[data-p="${v}"]`, sg); if (x) pick(sg, x); });
 }
+/** 考試進行中（還沒交卷，或成績還沒看完） */
+export const testing = () => !!M;
 export const redrawMock = () => { if (!M && box()) box().innerHTML = intro(); };
 function intro() {
   const L = Object.entries(St.get('exams', {})).sort((a, b) => a[0] - b[0]).map(([k, v]) => ({ at: +k, ...v }));

@@ -237,6 +237,8 @@ X 光機|X-ray machine
 export const VOC=[];{let cat='';for(const l of VOC_RAW.split('\n')){if(l[0]==='#'){cat=l.slice(1);continue}const [z,e,h]=l.split('|');VOC.push({c:cat,z,e,h:!!h})}}
 export const CATS=[...new Set(VOC.map(v=>v.c))];
 
+// 句子中翻英：最後有 1 的是面試者回報考過的，其他是自編練習
+// 練習紀錄用句子的順序對應（下面的 EZ 也是），所以新句子加在最後面，不要刪除或調換
 export const SENT=[
 ['為確保飛航安全，所有帶上機的隨身行李都需要符合相關規範。','To ensure flight safety, all carry-on baggage brought on board must comply with the relevant regulations.',1],
 ['桃園航勤致力於提供卓越的地面服務。','Taoyuan International Airport Services is committed to providing excellent ground handling services.',1],
@@ -249,7 +251,79 @@ export const SENT=[
 ['請於起飛前 40 分鐘抵達登機門。','Please arrive at the boarding gate 40 minutes before departure.'],
 ['轉機旅客請依指標前往轉機櫃台。','Transfer passengers, please follow the signs to the transfer counter.'],
 ['如果您的行李遺失，請到行李服務櫃台登記。','If your baggage is missing, please report it at the baggage service counter.'],
-['我們會盡快為您改訂下一班可搭乘的班機。','We will rebook you on the next available flight as soon as possible.']
+['我們會盡快為您改訂下一班可搭乘的班機。','We will rebook you on the next available flight as soon as possible.'],
+['請將您的行李放在磅秤上。','Please place your baggage on the scale.'],
+['您想要靠窗還是靠走道的座位？','Would you like a window seat or an aisle seat?'],
+['報到櫃台將於起飛前一小時關閉。','The check-in counter will close one hour before departure.'],
+['您的行李會直掛到最終目的地。','Your baggage will be checked through to your final destination.'],
+['很抱歉，這班飛機已經客滿。','We are sorry, but this flight is fully booked.'],
+['請問您的行李裡有易碎物品嗎？','Do you have any fragile items in your baggage?'],
+['因前段航班晚到，本班機將延誤三十分鐘。','This flight will be delayed by 30 minutes due to the late arrival of the incoming aircraft.'],
+['需要輪椅服務的旅客，請告知我們的地勤人員。','Passengers who need wheelchair assistance, please inform our ground staff.'],
+['您的護照效期不到六個月，可能無法入境。','Your passport is valid for less than six months, so you may be denied entry.'],
+['請出示您目的地國家的簽證。','Please show me the visa for your destination country.'],
+['為了您的安全，請勿跨越黃線。','For your safety, please do not cross the yellow line.'],
+['安全是地勤作業的首要考量。','Safety is the top priority in ground handling.'],
+['現在開始登機，請依座位排數排隊。','We are now boarding. Please line up according to your row number.'],
+['商務艙旅客可以優先登機。','Business class passengers may board first.'],
+['隨身行李的重量不可超過七公斤。','Carry-on baggage must not weigh more than seven kilograms.'],
+['您可以在行李轉盤領取行李。','You can collect your baggage at the baggage carousel.'],
+['這件行李太大，無法帶上飛機。','This bag is too large to take on board.'],
+['請問您今天要托運幾件行李？','How many pieces of baggage would you like to check in today?'],
+['對於航班取消造成的不便，我們深感抱歉。','We sincerely apologize for the inconvenience caused by the flight cancellation.'],
+['我們會提供餐券給受影響的旅客。','We will provide meal vouchers to the affected passengers.'],
+['抵達後，請到轉機櫃台領取下一段的登機證。','After arrival, please go to the transfer counter to collect your next boarding pass.'],
+['桃園航勤為七十多家航空公司提供地勤服務。','Taoyuan International Airport Services provides ground handling services for more than seventy airlines.'],
+['裝卸人員正在將行李裝上飛機。','The loaders are loading the baggage onto the aircraft.'],
+['停機坪上的所有人員都必須穿反光背心。','All staff on the apron must wear high-visibility vests.'],
+['刀具不可放在隨身行李中，請改為托運。','Knives are not allowed in carry-on baggage. Please put them in your checked baggage.'],
+['這班飛機預計下午三點四十五分抵達。','The flight is expected to arrive at 3:45 p.m.'],
+['最後登機廣播，請林先生立即前往 B7 登機門。','This is the final boarding call. Mr. Lin, please proceed to Gate B7 immediately.'],
+['準時起飛需要各部門密切合作。','On-time departure requires close cooperation among all departments.']
+];
+
+// 每日英翻中（自編練習）
+export const EZ=[
+['All liquids in your carry-on baggage must be placed in a clear, resealable plastic bag.','隨身行李中的所有液體都必須放在透明、可重複密封的塑膠袋內。'],
+['Boarding will begin in ten minutes. Please have your boarding pass and passport ready.','十分鐘後開始登機，請準備好您的登機證和護照。'],
+['Due to strong winds, all flights are temporarily suspended.','由於強風，所有航班暫時停飛。'],
+['Excess baggage will be charged according to the airline\'s policy.','超重行李將依航空公司的規定收費。'],
+['Please make sure the name on your ticket matches the name on your passport.','請確認機票上的姓名與護照上的姓名相符。'],
+['The cabin must be cleaned and restocked before the next group of passengers boards.','下一批旅客登機前，客艙必須完成清潔並補充侍應品。'],
+['Ground staff are responsible for checking in passengers, handling baggage and assisting with boarding.','地勤人員負責為旅客辦理報到、處理行李，並協助登機。'],
+['If you have a connecting flight, please go directly to the transfer counter.','如果您要轉機，請直接前往轉機櫃台。'],
+['Unaccompanied minors must be escorted by airline staff at all times.','獨自搭機的未成年旅客，必須全程由航空公司人員陪同。'],
+['We are sorry, but the gate has closed and boarding is no longer possible.','很抱歉，登機門已經關閉，無法再登機。'],
+['Your baggage was sent to the wrong airport. We will deliver it to your hotel tomorrow.','您的行李被送到錯誤的機場，我們明天會將行李送到您的飯店。'],
+['A free shuttle runs between the two terminals.','兩座航廈之間有免費接駁車往返。'],
+['Passengers seated in rows 30 to 45 are now invited to board.','現在請座位在第 30 至 45 排的旅客登機。'],
+['The flight has been diverted to another airport because of heavy fog.','因為濃霧，該航班已改降其他機場。'],
+['Please arrive at the airport at least two hours before your departure time.','請至少在起飛前兩小時抵達機場。'],
+['Every vehicle on the apron must give way to moving aircraft.','停機坪上的所有車輛都必須禮讓移動中的航機。'],
+['The loading team must make sure that the weight on the aircraft is properly balanced.','裝載人員必須確保飛機上的重量分配平衡。'],
+['If you miss your flight, please contact the airline\'s service counter for assistance.','若您錯過班機，請洽航空公司的服務櫃台尋求協助。'],
+['Dangerous goods must be declared before they can be accepted for transport.','危險物品必須先申報，才能受理運送。'],
+['Please keep your baggage claim tag until you have collected your bags.','請保留您的行李存根，直到領到行李為止。'],
+['This seat is next to an emergency exit, so you must be able to assist the crew if necessary.','這個座位在緊急出口旁，因此您必須能在必要時協助機組人員。'],
+['The captain has informed us that we will depart as soon as the runway is clear.','機長通知我們，跑道淨空後就會立即起飛。'],
+['We offer special assistance to elderly passengers and families with infants.','我們為年長旅客和帶嬰兒的家庭提供特別協助。'],
+['This flight is overbooked, and we are looking for volunteers to take a later flight.','本航班超額訂位，我們正在徵求自願改搭較晚班機的旅客。'],
+['Good teamwork helps us complete every turnaround on time.','良好的團隊合作讓我們能準時完成每一次航機過站作業。'],
+['Please remove your laptop from your bag before going through security.','通過安檢前，請將筆記型電腦從包包中取出。'],
+['It was the first ground handling company in Taiwan to pass the ISAGO safety audit.','它是台灣第一家通過 ISAGO 安全稽核的地勤公司。'],
+['Passengers must go through immigration before entering the departure lounge.','旅客必須先通過證照查驗，才能進入候機室。'],
+['We value safety, efficiency and service in everything we do.','我們在每項工作中都重視安全、效率與服務。'],
+['A passenger has left a bag at the gate. Please contact security right away.','有旅客把包包遺留在登機門，請立即聯絡保全人員。'],
+['The estimated time of arrival has been changed from 14:20 to 15:05.','預計抵達時間已從 14:20 改為 15:05。'],
+['Priority baggage will be delivered to the carousel first.','優先行李會最先送上行李轉盤。'],
+['Hearing protection is required when working near running engines.','在運轉中的引擎附近工作時，必須配戴聽力防護具。'],
+['We appreciate your patience while we resolve the technical problem.','感謝您在我們排除技術問題期間耐心等候。'],
+['Your seat has been upgraded to premium economy at no extra cost.','您的座位已免費升等至豪華經濟艙。'],
+['Pets must travel in an approved carrier and be registered in advance.','寵物必須放在合格的運輸籠內，並事先登記。'],
+['Shift work is part of this job because flights operate day and night.','因為航班日夜運作，輪班是這份工作的一部分。'],
+['Please check the flight number and gate again before making an announcement.','廣播前，請再次確認航班編號和登機門。'],
+['Damaged baggage should be reported before you leave the arrival hall.','行李若有損壞，請在離開入境大廳前通報。'],
+['Our goal is to make every passenger\'s journey smooth and comfortable.','我們的目標是讓每位旅客的旅程順暢又舒適。']
 ];
 
 export const PA=[
@@ -279,6 +353,17 @@ export const QS=[
 {id:'ask',q:'有沒有想了解航勤其他單位的事？什麼都可以問',w:'主動性與對公司的興趣（曾被連問兩次）',a:'一定要準備 2–3 個反問題，不要說「沒有」。參考下方建議。',s:'B'},
 {id:'hire',q:'我們為什麼要錄取你？',w:'自信與自我定位',a:'三點收束：服務經驗、溝通與英文、抗壓與配合度。語氣要自信。',s:'C 的建議'}
 ];
+// 公司題默寫：{ } 裡是要填的字。練熟後（第 2 級起）改成整句默寫，只要寫出每個 { } 的字就算對
+export const CO=[
+{id:'name',n:'公司英文全名',tag:'筆試考過',q:'「桃園航勤股份有限公司」的英文全名是？',a:'Taoyuan International Airport Services Co., Ltd.',ok:['Taoyuan International Airport Services','Taoyuan International Airport Services Company Limited']},
+{id:'svc',n:'九大服務',tag:'筆試考過',q:'列舉桃勤的服務項目（筆試要寫 5 項，能寫幾項就寫幾項）'},
+{id:'tias',n:'TIAS 四大原則',q:'寫出 TIAS 四個字首代表的英文',c:'T　目標 {Target}\nI　智慧 {Intelligence}\nA　積極 {Activeness}\nS　服務 {Service}'},
+{id:'vz',n:'願景（中文）',q:'桃勤的願景是什麼？',c:'桃勤專業{有口皆碑}，地勤服務{世界一流}，成為客戶最信賴的{合作夥伴}。'},
+{id:'mz',n:'使命（中文）',q:'桃勤的使命是什麼？',c:'提供{安全服務}，精進{智能創新}，營造{友善職場}，追求{永續經營}。'},
+{id:'ve',n:'願景（英文）',q:'願景的英文怎麼寫？',c:'{Word-of-Mouth} Proficiency. {World-Class} Ground Service. Worth trusting {partner}.'},
+{id:'me',n:'使命（英文）',q:'使命的英文怎麼寫？',c:'Provide {Safety} Service. Improve Intelligence {Innovation}. Build {Friendly} Environment. Aim for {Sustainable} Development.'}
+];
+
 export const ASKS=['新進運務員的訓練大約多久？會包含哪些課程？（官網有「運務櫃檯操作」「旅客報到登機訓練」）','運務部目前是幾班制？新人通常從哪個班別開始？','新人一開始通常負責哪幾家航空公司的作業？','未來有沒有機會輪調到作業管制或其他部門學習？','公司導入 AI 智能翻譯、智能排班後，第一線同仁的工作有哪些改變？'];
 export const CHECK=['制式履歷表（官網下載，一式兩頁）','一吋半身照（貼在履歷表上）','最高學歷畢業證書影本','身分證正反面影本 2 份（A4 原比例）','戶口名簿或戶籍謄本影本','汽車駕照影本（有的話加分）','6 個月內新進勞工體檢報告（一般體格檢查）','套裝、包頭或馬尾、絲襪（膚色或黑色）','背熟：公司英文全名、九大服務、願景與使命','預留 T1 轉搭機場免費巡迴巴士的時間'];
 
